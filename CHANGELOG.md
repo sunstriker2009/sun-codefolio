@@ -1,0 +1,12 @@
+# CodeFolio changelog
+
+This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for proposed changes.
+
+## Current public baseline
+
+- **Regex:** Compare C#, JavaScript, Python, PCRE2, and Go engines. Inspect the first match or up to 100 matches and their captures. Custom patterns, saved test cases, tags, and favorites are stored in your browser and can be backed up as JSON. Some patterns are engine-specific.
+- **Date & Time, Encoding & Escaping, and CSV:** Run examples in C#, JavaScript, Python, and Go. Try date formatting and timezone conversion, URL and Base64 transformations, or CSV with quoted and multiline fields.
+- **XPath:** Query XML in C#, browser JavaScript, or Python, including namespaced documents. Inspect elements, attributes, text, and scalar results.
+- **Existing links:** Regex links still resolve. Legacy snippet links redirect to their corresponding [Playground](https://sunstriker2009.github.io/sun-playground/) entries.
+
+This baseline describes the existing site; it does not announce a new release.
