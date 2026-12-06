@@ -32,6 +32,10 @@ try {
     assert(requests.some(path => /\/trypane\/npm-[^/]+\/dist\/src\/adapters\/regex\.js$/.test(path)));
     assert(requests.some(path => /\/trypane\/runtime-[a-f0-9]{40}\/runtime\/wwwroot\/regex-worker\.mjs$/.test(path)));
     assert(!requests.some(path => path.includes('/trypane/trypane-regex-')));
+  } else if (process.env.CODEFOLIO_TRYPANE_PREVIEW === 'legacy') {
+    assert(requests.some(path => path.endsWith('/trypane/trypane-regex-0.1.0-preview.1/src/pane.js')));
+    assert(requests.some(path => path.endsWith('/trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs')));
+    assert(!requests.some(path => path.includes('/trypane/npm-')));
   }
   assert.match(await pane.locator('.try-pane__result').textContent(), /Matched "-42" at index 0/);
 

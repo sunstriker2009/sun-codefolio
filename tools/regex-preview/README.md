@@ -28,8 +28,10 @@ For the packaged C# Regex preview, build into a fresh directory with
 `/sun-codefolio/regex/?trypane=1`. The build packs TryPane from a pinned commit,
 checks the tarball SHA-256, installs it offline, and serves the separately built
 Regex worker and WebAssembly from the same source commit. No npm publication or
-registry credentials are required. The Regex preview workflow tests and uploads
-this variant; the regular build and Pages still use the existing bundle.
+registry credentials are required. In Actions, run **Regex preview** manually
+and choose `package` to test it and download the
+`codefolio-regex-package-preview` artifact. Automatic pull-request checks,
+the default manual run, and Pages all keep using the existing bundle.
 
 ## Publish
 

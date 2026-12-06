@@ -1,6 +1,15 @@
 name: Regex preview
 on:
   workflow_dispatch:
+    inputs:
+      trypane_preview:
+        description: TryPane bundle to test
+        required: true
+        type: choice
+        default: legacy
+        options:
+          - legacy
+          - package
   pull_request:
     paths:
       - '.github/workflows/regex-preview.yml'
@@ -26,7 +35,7 @@ jobs:
       !contains(github.event.pull_request.body, '<!-- skip-chromium -->')
     runs-on: ubuntu-latest
     env:
-      CODEFOLIO_TRYPANE_PREVIEW: package
+      CODEFOLIO_TRYPANE_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.trypane_preview == 'package' && 'package' || 'legacy' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5
@@ -65,6 +74,6 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/topics/browser.mjs http://127.0.0.1:8000/sun-codefolio/
       - uses: actions/upload-artifact@v4
         with:
-          name: codefolio-regex-package-preview
+          name: ${{ env.CODEFOLIO_TRYPANE_PREVIEW == 'package' && 'codefolio-regex-package-preview' || 'codefolio-regex-preview' }}
           path: ${{ runner.temp }}/codefolio-regex-preview/
           if-no-files-found: error
