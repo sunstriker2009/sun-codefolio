@@ -4,17 +4,19 @@ The Regex reference runs C#, JavaScript, Python, PCRE2, and Go in browser worker
 
 Try It defaults to **First match**. Select **Find all** to highlight up to 100 matches in a copy of the input and inspect the numbered and named captures of each match. The preview marks empty matches with `∅`. Partial-character matches reported by an engine appear in the match inspector.
 
-On CodeFolio’s published site, C# Regex uses the pinned TryPane package (`0.2.0-dev.0`) and its matching runtime for interactive runs, custom-pattern validation (including backup import), and saved cases. CodeFolio still owns the catalog, saved data, and case expectations; other engines are unchanged. Existing `?trypane=1` links still work. Add `trypane=0` to the Regex URL to use CodeFolio’s previous C# runner. The bypass carries through in-app navigation and copied pattern links.
+On CodeFolio’s published site, C# Regex uses the pinned TryPane package (`0.2.0-dev.0`) and its matching runtime for interactive runs, custom-pattern validation (including backup import), and saved cases. CodeFolio still owns the catalog, saved data, and case expectations. Existing `?trypane=1` links still work. Add `trypane=0` to the Regex URL to use CodeFolio’s previous C# runner. The bypass carries through in-app navigation and copied pattern links.
 
 On a custom pattern, open the **Saved test cases** tab and edit the pattern to add up to 20 named cases with input and an expected match or no-match result. **Run cases** uses the selected engine and works while you edit the pattern. Saving the pattern stores its test cases in this browser and includes them in Regex backups. Ordinary Try It input stays in the current page.
 
-### Python Regex preview
+### Python Regex
 
-Add `platform=python&trypane-python=1` to the Regex URL to try the packaged Python
-Regex runner for interactive runs, pattern validation (including backups), and
-saved cases. Remove `trypane-python=1` to use the existing Python runner. The
-preview shares the site's pinned Pyodide runtime and does not execute editable
-Python scripts. It limits patterns to 128 capture groups and bounds large results.
+CodeFolio uses TryPane by default for interactive Python Regex runs, pattern
+validation (including backup import), and saved cases. It uses the same pinned
+Pyodide runtime and runs Regex operations, not editable Python scripts. TryPane
+accepts up to 128 capture groups and limits large results. If you hit a limit,
+select **Use the previous Python runner** in the pattern detail, or add
+`trypane-python=0` to the Regex URL. This choice carries through navigation and
+copied links and does not affect C#. Older `trypane-python=1` links still work.
 
 ## Build and run
 

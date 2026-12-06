@@ -42,7 +42,7 @@ try {
     };
   }, packageKind);
 
-  const url = new URL(python ? 'regex/?platform=python&trypane-python=1' : 'regex/', process.argv[2]);
+  const url = new URL(python ? 'regex/?platform=python' : 'regex/', process.argv[2]);
   await page.goto(url.href);
   const calls = () => page.evaluate(() => window.regexTrace.calls);
   const expression = page.getByLabel('Pattern expression');
@@ -71,7 +71,7 @@ try {
   await page.getByRole('heading', { name: 'Opt-in test pattern', exact: true }).waitFor();
   const savedUrl = new URL(page.url());
   assert.equal(savedUrl.searchParams.get('trypane'), null);
-  assert.equal(savedUrl.searchParams.get('trypane-python'), python ? '1' : null);
+  assert.equal(savedUrl.searchParams.get('trypane-python'), null);
   assert.deepEqual(await calls(), [[packageKind, 'validate', ''], [packageKind, 'validate', '']]);
 
   await casesTab.click();
@@ -115,7 +115,7 @@ try {
   assert.deepEqual((await calls()).slice(-2), python ? importCalls.reverse() : importCalls);
 
   // The same browser-local cases still work with the explicit native fallback.
-  if (python) savedUrl.searchParams.delete('trypane-python');
+  if (python) savedUrl.searchParams.set('trypane-python', '0');
   else savedUrl.searchParams.set('trypane', '0');
   await page.goto(savedUrl.href);
   await casesTab.click();

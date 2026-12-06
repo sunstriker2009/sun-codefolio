@@ -18,19 +18,10 @@ try {
   const testText = page.getByLabel('Test text');
 
   await page.goto(url.href);
-  await testText.fill('-42');
-  await page.locator('#test-button').click();
-  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
-  assert(requests.some(path => path.endsWith('/python-regex.mjs')));
-  assert(!requests.some(path => path.includes('/trypane/') || path.endsWith('/trypane-host.mjs')));
-
-  requests.length = 0;
-  url.searchParams.set('trypane-python', '1');
-  await page.goto(url.href);
   const pane = page.locator('#trypane-preview-root .try-pane');
   await pane.waitFor();
   assert.equal(await page.locator('#test-button').isVisible(), false);
-  assert(!requests.some(path => path.includes('/_python/')), 'Opt-in preloaded Pyodide before Run');
+  assert(!requests.some(path => path.includes('/_python/')), 'TryPane preloaded Pyodide before Run');
   await testText.fill('-42');
   await pane.getByRole('button', { name: 'Run' }).click();
   await pane.getByRole('status').getByText('Match.', { exact: true }).waitFor();
@@ -85,9 +76,29 @@ try {
   assert.equal(await pane.count(), 0);
   await page.getByLabel('Detail platform').selectOption('python');
   await pane.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('trypane-python'), null);
+  const previousRunner = page.getByRole('link', { name: 'Use the previous Python runner' });
+  await page.locator('#python-runner-note').getByText(/128 capture groups/).waitFor();
+  assert.equal(new URL(await previousRunner.getAttribute('href')).searchParams.get('pattern'), 'signed-integer');
+  requests.length = 0;
+  await previousRunner.click();
+  assert.equal(new URL(page.url()).searchParams.get('trypane-python'), '0');
+  await testText.fill('-42');
+  await page.locator('#test-button').click();
+  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+  assert(requests.some(path => path.endsWith('/python-regex.mjs')));
+  assert(!requests.some(path => path.includes('/trypane/') || path.endsWith('/trypane-host.mjs')));
+  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('python');
+  assert.equal(new URL(page.url()).searchParams.get('trypane-python'), '0');
+  assert.equal(await pane.count(), 0);
+
+  url.searchParams.set('trypane-python', '1');
+  await page.goto(url.href);
+  await pane.waitFor();
   assert.equal(new URL(page.url()).searchParams.get('trypane-python'), '1');
   assert.deepEqual(errors, []);
-  console.log('Python Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; opt-in limit verified.');
+  console.log('Python Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; default, capture limit, and fallback verified.');
 } finally {
   await browser.close();
 }

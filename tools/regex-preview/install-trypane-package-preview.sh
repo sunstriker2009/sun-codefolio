@@ -84,17 +84,17 @@ if (code.includes(existing)) throw new Error('Unexpected dependency on the legac
 writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
-// keep pointing at the old bundle after switching the opt-in preview.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-python1';
+// keep pointing at the old bundle after updating the packaged runner.
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-python-default1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-4', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-4', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-5', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-5', './preview.mjs?v=' + versionTag);
 replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
-replaceEntry('preview.mjs', 'const packagedPythonPreview = false;', 'const packagedPythonPreview = true;');
+replaceEntry('preview.mjs', 'const defaultPythonTryPane = false;', 'const defaultPythonTryPane = true;');
 replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
 JS

@@ -4,7 +4,8 @@ This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for propose
 
 ## December 2026
 
-- **C# Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Existing saved patterns and backups still work. Add `trypane=0` to a Regex link to use the previous C# runner. Other engines are unchanged.
+- **Python Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Use the previous Python runner via the pattern detail link or `trypane-python=0` if you hit the 128-capture-group limit or need larger results.
+- **C# Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Existing saved patterns and backups still work. Add `trypane=0` to a Regex link to use the previous C# runner.
 
 ## Current public baseline
 
