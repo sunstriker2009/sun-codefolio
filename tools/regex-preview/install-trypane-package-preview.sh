@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
+trypane_commit=a8e05429e80d237e12f3fd1faac203e4ceacbc2a
+trypane_version=0.2.0-dev.0
+trypane_sha256=5be2c3a25ac04aadf97d20ad776f8390b8a18bc90e432d4fecf4f2f0911a0fdc
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+source_dir="$scratch/source"
+consumer_dir="$scratch/consumer"
+host="$site_regex_dir/trypane-host.mjs"
+test -s "$host"
+
+git init -q "$source_dir"
+git -C "$source_dir" fetch -q --depth=1 https://github.com/sunstriker2009/sun-trypane.git "$trypane_commit"
+git -C "$source_dir" checkout -q --detach FETCH_HEAD
+test "$(git -C "$source_dir" rev-parse HEAD)" = "$trypane_commit"
+npm --prefix "$source_dir" ci --ignore-scripts --no-audit --no-fund
+(cd "$source_dir" && npm pack --pack-destination "$scratch")
+tarball="$scratch/trypane-$trypane_version.tgz"
+printf '%s  %s\n' "$trypane_sha256" "$tarball" | sha256sum -c -
+
+mkdir "$consumer_dir"
+printf '{"private":true,"type":"module"}\n' > "$consumer_dir/package.json"
+npm --prefix "$consumer_dir" install --offline --ignore-scripts --no-audit --no-fund "$tarball"
+package_dir="$consumer_dir/node_modules/trypane"
+test "$(node -p 'require(process.argv[1]).version' "$package_dir/package.json")" = "$trypane_version"
+
+# Keep the runtime assets separate from the installed npm package.
+bash "$source_dir/tools-build-runtime.sh"
+bash "$source_dir/tools-package-preview.sh" "$trypane_commit"
+runtime_bundle="trypane-regex-$trypane_version"
+module_path="trypane/npm-$trypane_version"
+runtime_path="trypane/runtime-$trypane_commit"
+mkdir -p "$site_regex_dir/$module_path/dist" "$site_regex_dir/$runtime_path"
+cp -R "$package_dir/dist/src" "$site_regex_dir/$module_path/dist/"
+cp "$package_dir/LICENSE" "$package_dir/NOTICE.md" "$site_regex_dir/$module_path/"
+tar -xzf "$source_dir/dist/package/$runtime_bundle.tar.gz" \
+  -C "$site_regex_dir/$runtime_path" --strip-components=1 \
+  "$runtime_bundle/runtime" "$runtime_bundle/manifest.json" "$runtime_bundle/LICENSE" "$runtime_bundle/NOTICE.md"
+test -s "$site_regex_dir/$runtime_path/runtime/wwwroot/_framework/dotnet.js"
+test -s "$site_regex_dir/$runtime_path/runtime/wwwroot/regex-worker.mjs"
+
+# Rewrite only the disposable preview's host module. The source and Pages build stay intact.
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" <<'JS'
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version] = process.argv.slice(2);
+const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
+const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
+if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
+  throw new Error('The Regex runtime does not match the installed TryPane package.');
+}
+const existing = './trypane/trypane-regex-0.1.0-preview.1/';
+let code = readFileSync(host, 'utf8');
+function replace(oldPath, newPath) {
+  if (code.split(oldPath).length !== 2) throw new Error('Expected exactly one preview import: ' + oldPath);
+  code = code.replace(oldPath, newPath);
+}
+for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./adapters/regex', 'src/adapters/regex.js']]) {
+  const target = installed.exports[subpath]?.import;
+  if (!/^\.\/dist\/src\/(?:[a-z-]+\/)*[a-z-]+\.js$/.test(target ?? '')) {
+    throw new Error('Unexpected TryPane package export: ' + subpath);
+  }
+  const staged = modulePath + '/' + target.slice(2);
+  if (!statSync(join(dirname(host), staged)).isFile()) throw new Error('Missing package export: ' + target);
+  replace(existing + oldPath, './' + staged);
+}
+replace(existing + 'runtime/wwwroot/regex-worker.mjs', './' + runtimePath + '/runtime/wwwroot/regex-worker.mjs');
+if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
+writeFileSync(host, code);
+JS

@@ -18,7 +18,11 @@ cp -R "$repo_root/tools/encoding/wwwroot/." "$site_dir/encoding/"
 cp -R "$repo_root/tools/xpath/wwwroot/." "$site_dir/xpath/"
 cp -R "$repo_root/tools/csv/wwwroot/." "$site_dir/csv/"
 cp -R "$publish_dir/wwwroot/." "$site_dir/regex/"
-bash "$repo_root/tools/regex-preview/install-trypane-preview.sh" "$site_dir/regex"
+case ${CODEFOLIO_TRYPANE_PREVIEW:-legacy} in
+  legacy) bash "$repo_root/tools/regex-preview/install-trypane-preview.sh" "$site_dir/regex" ;;
+  package) bash "$repo_root/tools/regex-preview/install-trypane-package-preview.sh" "$site_dir/regex" ;;
+  *) printf 'Unknown CODEFOLIO_TRYPANE_PREVIEW value\n' >&2; exit 1 ;;
+esac
 bash "$repo_root/tools/regex-preview/install-python-runtime.sh" "$site_dir/regex"
 bash "$repo_root/tools/xpath/install-python-xpath.sh" "$site_dir/xpath"
 bash "$repo_root/tools/regex-preview/install-pcre2-runtime.sh" "$site_dir/regex"
