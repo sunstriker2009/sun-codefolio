@@ -8,7 +8,7 @@ A cross-language reference with runnable examples.
 
 [Open CodeFolio](https://sunstriker2009.github.io/sun-codefolio/)
 
-Browse worked examples by topic, compare language behavior, and run examples in your browser.
+Browse worked examples by topic, compare language behavior, and run examples in your browser. [TryPane](https://github.com/sunstriker2009/sun-trypane) powers the interactive operations in all five topics. The usage snippets are for reference and copying, not editable code execution.
 
 | Topic | What you can try |
 | --- | --- |
