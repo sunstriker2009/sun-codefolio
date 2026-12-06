@@ -46,6 +46,29 @@ try {
   await pane.getByRole('status').getByText('No match.', { exact: true }).waitFor();
   assert.equal(await pane.locator('mark').count(), 0);
 
+  if (process.env.CODEFOLIO_TRYPANE_PREVIEW === 'package') {
+    // Cancel only once a real worker run is in flight, before its result can render.
+    await pane.evaluate(root => {
+      const status = root.querySelector('[role="status"]');
+      const [runButton, cancelButton] = root.querySelectorAll('button');
+      const observer = new MutationObserver(() => {
+        if (status.textContent !== 'Running…') return;
+        observer.disconnect();
+        cancelButton.click();
+      });
+      observer.observe(status, { childList: true });
+      runButton.click();
+    });
+    await pane.getByRole('status').getByText('Cancelled', { exact: true }).waitFor();
+    assert.equal(await input.inputValue(), '3.5');
+    assert.equal(await pane.locator('mark').count(), 0);
+    await input.fill('-42');
+    await run.click();
+    await pane.getByRole('status').getByText('Match.', { exact: true }).waitFor();
+    assert.equal(await pane.locator('mark').textContent(), '-42');
+    await page.getByLabel('Load example').selectOption('noMatch');
+  }
+
   await page.getByRole('tab', { name: /Saved test cases/ }).click();
   await page.getByRole('tabpanel', { name: /Saved test cases/ }).waitFor();
   await page.getByRole('tab', { name: 'Try It' }).click();
@@ -64,6 +87,39 @@ try {
   assert.equal(await pane.count(), 0);
   assert.equal(await page.locator('#test-button').isVisible(), true);
   assert(!requests.some(path => path.includes('/trypane/')), 'Default Regex requested TryPane');
+
+  if (process.env.CODEFOLIO_TRYPANE_PREVIEW === 'package') {
+    // The catalog validates custom patterns before saving. Exercise the mounted
+    // TryPane host with an invalid expression without bypassing that catalog rule.
+    await page.evaluate(async () => {
+      const loadedHost = performance.getEntriesByType('resource').find(entry => new URL(entry.name).pathname.endsWith('/trypane-host.mjs'));
+      const { createTryPanePreview } = await import(loadedHost?.name ?? new URL('./trypane-host.mjs', location.href).href);
+      const fixture = document.createElement('section');
+      fixture.id = 'invalid-regex-fixture';
+      const expression = document.createElement('input');
+      expression.setAttribute('aria-label', 'Fixture expression');
+      expression.value = '(';
+      const text = Object.assign(document.createElement('input'), { value: '-42' });
+      const root = document.createElement('div');
+      fixture.append(expression, root);
+      document.body.append(fixture);
+      const sync = createTryPanePreview({
+        pattern: () => expression.value, input: text, mode: { value: 'match' },
+        platform: { value: 'csharp' }, busy: () => false, root,
+        runButton: document.createElement('button'), outcome: document.createElement('div'),
+      });
+      sync();
+    });
+    const fixture = page.locator('#invalid-regex-fixture');
+    const fixtureRun = fixture.getByRole('button', { name: 'Run' });
+    await fixtureRun.click();
+    await fixture.getByRole('status').getByText(/invalid pattern/i).waitFor();
+    assert.equal(await fixture.locator('mark').count(), 0);
+    await fixture.getByLabel('Fixture expression').fill('[+-]?[0-9]+');
+    await fixtureRun.click();
+    await fixture.getByRole('status').getByText('Match.', { exact: true }).waitFor();
+    assert.equal(await fixture.locator('mark').textContent(), '-42');
+  }
   assert.deepEqual(errors, []);
   console.log('TryPane opt-in CodeFolio integration passed in Chromium.');
 } finally {

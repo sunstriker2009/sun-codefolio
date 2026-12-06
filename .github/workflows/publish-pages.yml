@@ -58,6 +58,8 @@ jobs:
           node-version: '24'
       - name: Build site
         if: steps.source.outputs.type == 'workflow'
+        env:
+          CODEFOLIO_TRYPANE_PREVIEW: package
         run: bash tools/regex-preview/build-preview.sh "$RUNNER_TEMP/codefolio-pages"
       - uses: actions/upload-pages-artifact@v3
         if: steps.source.outputs.type == 'workflow'

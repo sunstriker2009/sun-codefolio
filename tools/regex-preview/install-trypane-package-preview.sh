@@ -70,4 +70,16 @@ for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./adapters/regex'
 replace(existing + 'runtime/wwwroot/regex-worker.mjs', './' + runtimePath + '/runtime/wwwroot/regex-worker.mjs');
 if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
 writeFileSync(host, code);
+
+// Bump the staged entry points together so a previously cached host does not
+// keep pointing at the old bundle after switching the opt-in preview.
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12);
+function replaceEntry(file, from, to) {
+  const path = join(dirname(host), file);
+  const content = readFileSync(path, 'utf8');
+  if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
+  writeFileSync(path, content.replace(from, to));
+}
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-1', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-1', './preview.mjs?v=' + versionTag);
 JS
