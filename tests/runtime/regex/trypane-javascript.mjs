@@ -25,15 +25,6 @@ try {
   const jsWorker = path => /\/trypane\/javascript-[a-f0-9]{40}\/regex-worker\.mjs$/.test(path);
 
   await page.goto(url.href);
-  await input.fill('-42');
-  await page.locator('#test-button').click();
-  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
-  assert(requests.some(({ pathname, searchParams }) => pathname.endsWith("/regex-worker.mjs") && searchParams.get('platform') === 'javascript'));
-  assert(!requests.some(({ pathname }) => pathname.includes('/trypane/') || pathname.endsWith('/trypane-host.mjs')));
-
-  requests.length = 0;
-  url.searchParams.set('trypane-js', '1');
-  await page.goto(url.href);
   await pane.waitFor();
   assert(!requests.some(({ pathname }) => jsWorker(pathname)), 'Worker loaded before Run');
   await input.fill('-42');
@@ -83,9 +74,30 @@ try {
   await page.getByLabel('Detail platform').selectOption('javascript');
   await pane.waitFor();
   await page.getByRole('button', { name: 'Copy link', exact: true }).click();
-  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-js'), '1');
+  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-js'), null);
+  const previous = page.getByRole('link', { name: 'Use the previous JavaScript runner' });
+  await page.locator('#javascript-runner-note').getByText(/limits large results/).waitFor();
+  assert.equal(new URL(await previous.getAttribute('href')).searchParams.get('pattern'), 'signed-integer');
+  requests.length = 0;
+  await previous.click();
+  assert.equal(new URL(page.url()).searchParams.get('trypane-js'), '0');
+  await input.fill('-42');
+  await page.locator('#test-button').click();
+  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+  assert(requests.some(({ pathname, searchParams }) => pathname.endsWith("/regex-worker.mjs") && searchParams.get('platform') === 'javascript'));
+  assert(!requests.some(({ pathname }) => pathname.includes('/trypane/') || pathname.endsWith('/trypane-host.mjs')));
+
+  await page.getByLabel('Detail platform').selectOption('go');
+  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-js'), '0');
+  assert.equal(await pane.count(), 0);
+
+  url.searchParams.set('trypane-js', '1');
+  await page.goto(url.href);
+  await pane.waitFor();
   assert.deepEqual(errors, []);
-  console.log('JavaScript Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; opt-in and result limit verified.');
+  console.log('JavaScript Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; default, result limit, and fallback verified.');
 } finally {
   await browser.close();
 }

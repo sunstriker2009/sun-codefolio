@@ -29,6 +29,7 @@ try {
     const url = new URL(destination);
     url.searchParams.set('trypane', '0');
     url.searchParams.set('trypane-python', '0');
+    url.searchParams.set('trypane-js', '0');
     return page.goto(url.href);
   };
   const input = page.getByLabel('Test text');

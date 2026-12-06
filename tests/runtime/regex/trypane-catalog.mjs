@@ -46,7 +46,7 @@ try {
     };
   }, packageKind);
 
-  const start = { python: 'regex/?platform=python', javascript: 'regex/?platform=javascript&trypane-js=1' };
+  const start = { python: 'regex/?platform=python', javascript: 'regex/?platform=javascript' };
   const url = new URL(start[engine] ?? 'regex/', process.argv[2]);
   await page.goto(url.href);
   const calls = () => page.evaluate(() => window.regexTrace.calls);
@@ -77,7 +77,7 @@ try {
   const savedUrl = new URL(page.url());
   assert.equal(savedUrl.searchParams.get('trypane'), null);
   assert.equal(savedUrl.searchParams.get('trypane-python'), null);
-  assert.equal(savedUrl.searchParams.get('trypane-js'), javascript ? '1' : null);
+  assert.equal(savedUrl.searchParams.get('trypane-js'), null);
   assert.deepEqual(await calls(), [[packageKind, 'validate', ''], [packageKind, 'validate', '']]);
 
   await casesTab.click();
@@ -115,12 +115,12 @@ try {
   backup.customPatterns[0].expressions[engine] = '^b+$';
   await upload();
   await page.locator('#backup-status').getByText('Imported 1 pattern, 0 tags, and 0 favorites.').waitFor();
-  const importCalls = [[packageKind, 'validate', ''], [otherEngine, 'validate', '']];
+  const importCalls = [[packageKind, 'validate', ''], [javascript ? otherEngine : 'package-javascript', 'validate', '']];
   assert.deepEqual((await calls()).slice(-2), python ? importCalls.reverse() : importCalls);
 
   // The same browser-local cases still work with the explicit native fallback.
   if (python) savedUrl.searchParams.set('trypane-python', '0');
-  else if (javascript) savedUrl.searchParams.delete('trypane-js');
+  else if (javascript) savedUrl.searchParams.set('trypane-js', '0');
   else savedUrl.searchParams.set('trypane', '0');
   await page.goto(savedUrl.href);
   await casesTab.click();

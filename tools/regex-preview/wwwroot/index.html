@@ -9,7 +9,7 @@
   <link rel="icon" href="../branding/assets/icons/icon-32.png">
   <link rel="stylesheet" href="../shared/styles.css?v=topic-controls-1">
   <link rel="stylesheet" href="./preview.css?v=trypane-preview-1">
-  <script type="module" src="./preview.mjs?v=trypane-preview-6"></script>
+  <script type="module" src="./preview.mjs?v=trypane-preview-7"></script>
 </head>
 <body>
   <header class="site-header">
@@ -148,6 +148,10 @@
             <ol id="test-case-list"></ol>
           </fieldset>
         </div>
+        <p id="javascript-runner-note" class="muted" hidden>
+          TryPane limits large results.
+          <a id="previous-javascript-runner" rel="noopener">Use the previous JavaScript runner</a>.
+        </p>
         <p id="python-runner-note" class="muted" hidden>
           TryPane supports up to 128 capture groups and limits large results.
           <a id="previous-python-runner" rel="noopener">Use the previous Python runner</a>.
