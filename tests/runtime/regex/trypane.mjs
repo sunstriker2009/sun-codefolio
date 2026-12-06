@@ -92,8 +92,7 @@ try {
     // The catalog validates custom patterns before saving. Exercise the mounted
     // TryPane host with an invalid expression without bypassing that catalog rule.
     await page.evaluate(async () => {
-      const loadedHost = performance.getEntriesByType('resource').find(entry => new URL(entry.name).pathname.endsWith('/trypane-host.mjs'));
-      const { createTryPanePreview } = await import(loadedHost?.name ?? new URL('./trypane-host.mjs', location.href).href);
+      const { createTryPanePreview } = await import(new URL('./trypane-host.mjs', location.href).href);
       const fixture = document.createElement('section');
       fixture.id = 'invalid-regex-fixture';
       const expression = document.createElement('input');
@@ -113,7 +112,7 @@ try {
     const fixture = page.locator('#invalid-regex-fixture');
     const fixtureRun = fixture.getByRole('button', { name: 'Run' });
     await fixtureRun.click();
-    await fixture.getByRole('status').getByText(/invalid pattern/i).waitFor();
+    await fixture.getByRole('status').getByText(/^Invalid C# pattern\./).waitFor();
     assert.equal(await fixture.locator('mark').count(), 0);
     await fixture.getByLabel('Fixture expression').fill('[+-]?[0-9]+');
     await fixtureRun.click();

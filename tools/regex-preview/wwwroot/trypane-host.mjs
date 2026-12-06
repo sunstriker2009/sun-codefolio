@@ -66,7 +66,12 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, roo
         inspect();
       },
       describeResult(result) {
-        if (result.status === 'invalid') return result.message;
+        if (result.status === 'invalid') {
+          // Browser .NET may return a resource key rather than a readable message.
+          return result.message.startsWith('MakeException,')
+            ? 'Invalid C# pattern. Check the expression and try again.'
+            : 'Invalid C# pattern. ' + result.message;
+        }
         if (result.status === 'no-match') return 'No match.';
         if (result.status === 'timeout') return 'The match timed out. Try shorter text.';
         if (result.status === 'error') return 'The Regex runner could not complete the test.';
