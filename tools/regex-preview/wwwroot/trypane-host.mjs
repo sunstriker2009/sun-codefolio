@@ -3,6 +3,7 @@ import { RunController } from './trypane/trypane-regex-0.1.0-preview.1/src/runne
 import { RegexAdapter } from './trypane/trypane-regex-0.1.0-preview.1/src/adapters/regex.js';
 
 const workers = {
+  pcre2: new URL('./trypane/pcre2-preview/regex-worker.mjs', import.meta.url),
   javascript: new URL('./trypane/javascript-preview/regex-worker.mjs', import.meta.url),
   csharp: new URL('./trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs', import.meta.url),
   python: new URL('./trypane/python-preview/regex-worker.mjs', import.meta.url),
@@ -12,6 +13,7 @@ const workers = {
 const packagedRegex = false;
 
 function invalidRegexMessage(engine, message) {
+  if (engine === 'pcre2') return message;
   if (engine === 'javascript') return 'Invalid JavaScript pattern. ' + message;
   if (engine === 'python') return 'Invalid Python pattern. ' + message;
   return message.startsWith('MakeException,')
@@ -79,7 +81,7 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, ena
       readInput() {
         if (busy()) throw new Error('Finish editing or running saved cases first.');
         const expression = pattern();
-        if (!expression) throw new Error('Enter a ' + ({ python: 'Python', csharp: 'C#', javascript: 'JavaScript' }[engine]) + ' pattern first.');
+        if (!expression) throw new Error('Enter a ' + ({ python: 'Python', csharp: 'C#', javascript: 'JavaScript', pcre2: 'PCRE2' }[engine]) + ' pattern first.');
         submittedText = input.value;
         return { pattern: expression, text: submittedText, mode: mode.value === 'match-all' ? 'all' : 'first' };
       },
