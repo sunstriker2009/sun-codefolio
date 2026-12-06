@@ -2,9 +2,9 @@
 set -euo pipefail
 
 site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
-trypane_commit=a8e05429e80d237e12f3fd1faac203e4ceacbc2a
+trypane_commit=4aec16b1a4491528b8b74151815cbfc0062d00e6
 trypane_version=0.2.0-dev.0
-trypane_sha256=5be2c3a25ac04aadf97d20ad776f8390b8a18bc90e432d4fecf4f2f0911a0fdc
+trypane_sha256=7e8305fcf6731b67c88f06871980bc08bd3e2d2f5cdd57801eeeb3bb5461aa61
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 source_dir="$scratch/source"
@@ -52,11 +52,16 @@ cp "$python_source"/{regex-worker.mjs,regex.py} "$site_regex_dir/$python_path/"
 printf '{"pyodide":"314.0.8","cpython":"3.14.2","sourceCommit":"%s"}\n' "$trypane_commit" \
   > "$site_regex_dir/$python_path/VERSIONS.json"
 
+# Stage the fixed JavaScript worker from the verified npm package.
+javascript_path="trypane/javascript-$trypane_commit"
+mkdir -p "$site_regex_dir/$javascript_path"
+cp "$package_dir/runtime/javascript-regex/regex-worker.mjs" "$site_regex_dir/$javascript_path/"
+
 # Rewrite only the staged files; no worker operations are implemented by the host.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" <<'JS'
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -80,21 +85,23 @@ for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./core', 'src/run
 replace(existing + 'runtime/wwwroot/regex-worker.mjs', './' + runtimePath + '/runtime/wwwroot/regex-worker.mjs');
 replace('const packagedRegex = false;', 'const packagedRegex = true;');
 replace('./trypane/python-preview/regex-worker.mjs', './' + pythonPath + '/regex-worker.mjs');
+replace('./trypane/javascript-preview/regex-worker.mjs', './' + javascriptPath + '/regex-worker.mjs');
 if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
 writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after updating the packaged runner.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-python-default1';
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-js1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-5', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-5', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-6', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-6', './preview.mjs?v=' + versionTag);
 replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
 replaceEntry('preview.mjs', 'const defaultPythonTryPane = false;', 'const defaultPythonTryPane = true;');
+replaceEntry('preview.mjs', 'const packagedJavaScriptPreview = false;', 'const packagedJavaScriptPreview = true;');
 replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
 JS

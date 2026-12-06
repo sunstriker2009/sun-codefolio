@@ -18,6 +18,14 @@ select **Use the previous Python runner** in the pattern detail, or add
 `trypane-python=0` to the Regex URL. This choice carries through navigation and
 copied links and does not affect C#. Older `trypane-python=1` links still work.
 
+### JavaScript Regex preview
+
+Add `platform=javascript&trypane-js=1` to the Regex URL to preview TryPane for
+matching, validation (including backups), and saved cases. The preview uses the
+browser's own RegExp engine, bounds large results, and does not execute
+editable JavaScript. Remove `trypane-js=1` to use the existing JavaScript runner.
+The preview flag carries through navigation and copied links.
+
 ## Build and run
 
 Use Node.js 24, the .NET 10 SDK with its WebAssembly workload, and the Go SDK version in [`.go-version`](.go-version). The build downloads and verifies the pinned [Pyodide core runtime](https://github.com/pyodide/pyodide/tree/314.0.8) and [PCRE2 WebAssembly package](https://github.com/gudoshnikovn/pcre2-wasm). It builds the Go runtime and the pinned TryPane bundle from source and publishes all runtime assets alongside the site. Build into a fresh output directory and serve it over HTTP.
