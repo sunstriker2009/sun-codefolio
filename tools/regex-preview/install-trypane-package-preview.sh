@@ -58,7 +58,7 @@ function replace(oldPath, newPath) {
   if (code.split(oldPath).length !== 2) throw new Error('Expected exactly one preview import: ' + oldPath);
   code = code.replace(oldPath, newPath);
 }
-for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./adapters/regex', 'src/adapters/regex.js']]) {
+for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./core', 'src/runner.js'], ['./adapters/regex', 'src/adapters/regex.js']]) {
   const target = installed.exports[subpath]?.import;
   if (!/^\.\/dist\/src\/(?:[a-z-]+\/)*[a-z-]+\.js$/.test(target ?? '')) {
     throw new Error('Unexpected TryPane package export: ' + subpath);
@@ -68,18 +68,19 @@ for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./adapters/regex'
   replace(existing + oldPath, './' + staged);
 }
 replace(existing + 'runtime/wwwroot/regex-worker.mjs', './' + runtimePath + '/runtime/wwwroot/regex-worker.mjs');
+replace('const packagedRegex = false;', 'const packagedRegex = true;');
 if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
 writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after switching the opt-in preview.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12);
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-paths1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-1', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-1', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-2', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-2', './preview.mjs?v=' + versionTag);
 JS
