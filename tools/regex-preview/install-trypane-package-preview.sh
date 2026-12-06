@@ -74,13 +74,14 @@ writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after switching the opt-in preview.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-paths1';
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-default1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-2', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-2', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-3', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-3', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
 JS

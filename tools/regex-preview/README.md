@@ -4,7 +4,7 @@ The Regex reference runs C#, JavaScript, Python, PCRE2, and Go in browser worker
 
 Try It defaults to **First match**. Select **Find all** to highlight up to 100 matches in a copy of the input and inspect the numbered and named captures of each match. The preview marks empty matches with `∅`. Partial-character matches reported by an engine appear in the match inspector.
 
-For a TryPane integration preview, open the Regex URL with `?trypane=1`. The C# Try It tab uses TryPane's versioned Regex bundle while CodeFolio continues to own the pattern, test text, examples, and saved cases. Selecting another platform uses CodeFolio's existing runner. Remove the query parameter to return to the normal C# Try It. Pages uses the pinned TryPane package (`0.2.0-dev.0`) and its matching C# Regex runtime for this opt-in only. With the flag, TryPane also validates C# patterns on save and backup import and runs C# saved cases. CodeFolio still owns the catalog, saved data, and case expectations. Other engines and the unflagged workflow are unchanged. This preview does not replace the default interface.
+On CodeFolio’s published site, C# Regex uses the pinned TryPane package (`0.2.0-dev.0`) and its matching runtime for interactive runs, custom-pattern validation (including backup import), and saved cases. CodeFolio still owns the catalog, saved data, and case expectations; other engines are unchanged. Existing `?trypane=1` links still work. Add `trypane=0` to the Regex URL to use CodeFolio’s previous C# runner. The bypass carries through in-app navigation and copied pattern links.
 
 On a custom pattern, open the **Saved test cases** tab and edit the pattern to add up to 20 named cases with input and an expected match or no-match result. **Run cases** uses the selected engine and works while you edit the pattern. Saving the pattern stores its test cases in this browser and includes them in Regex backups. Ordinary Try It input stays in the current page.
 
@@ -21,18 +21,19 @@ python3 -m http.server 8000 --directory "$preview_dir"
 
 Open [the Topics index](http://localhost:8000/sun-codefolio/) to browse [Regex](http://localhost:8000/sun-codefolio/regex/), [Date & Time](http://localhost:8000/sun-codefolio/date-time/), [Encoding & Escaping](http://localhost:8000/sun-codefolio/encoding/), [XPath](http://localhost:8000/sun-codefolio/xpath/), and [CSV](http://localhost:8000/sun-codefolio/csv/). The [preview workflow](../../.github/workflows/regex-preview.yml) tests and uploads the same site build. The topics share the .NET, Python, and Go packages. The Date & Time worker reads Toronto time-zone data from the pinned Go SDK’s zone database. Python XPath loads a checksum-pinned lxml wheel only when requested.
 
-### Packaged TryPane preview
+### Compare C# Regex builds
 
 For the packaged C# Regex preview, build into a fresh directory with
 `CODEFOLIO_TRYPANE_PREVIEW=package bash tools/regex-preview/build-preview.sh "$preview_dir"`, then open
-`/sun-codefolio/regex/?trypane=1`. The build packs TryPane from a pinned commit,
+`/sun-codefolio/regex/`. The build packs TryPane from a pinned commit,
 checks the tarball SHA-256, installs it offline, and serves the separately built
 Regex worker and WebAssembly from the same source commit. No npm publication or
 registry credentials are required. In Actions, run **Regex preview** manually
 and choose `package` to test it and download the
 `codefolio-regex-package-preview` artifact. Automatic pull-request checks and
 Pages also build this variant. Choose `legacy` for a comparison build using the
-previous TryPane bundle; either variant leaves the unflagged Regex runner alone.
+previous TryPane preview bundle. The legacy build keeps that preview opt-in;
+use `trypane=0` to exercise CodeFolio’s previous runner in either build.
 
 ## Publish
 
