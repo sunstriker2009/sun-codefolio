@@ -41,14 +41,14 @@ const matchPicker = byId('match-picker');
 const matchResult = byId('match-result');
 // The packaged site build enables this; the manual legacy build does not.
 const defaultTryPane = false;
-const packagedPythonPreview = false;
+const defaultPythonTryPane = false;
 const regexPreferences = new URLSearchParams(location.search);
 const tryPanePreference = regexPreferences.get('trypane');
-const pythonPreview = packagedPythonPreview && regexPreferences.get('trypane-python') === '1';
+const pythonTryPanePreference = regexPreferences.get('trypane-python');
 function useTryPane(engine) {
   return engine === 'csharp'
     ? tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0')
-    : engine === 'python' && pythonPreview;
+    : engine === 'python' && defaultPythonTryPane && pythonTryPanePreference !== '0';
 }
 let syncTryPane;
 let tryPaneModule;
@@ -110,7 +110,9 @@ function patternUrl(id, engine) {
   const url = new URL('./', location.href);
   if (tryPanePreference === '1' || tryPanePreference === '0') url.searchParams.set('trypane', tryPanePreference);
   if (id) url.searchParams.set('pattern', id);
-  if (pythonPreview) url.searchParams.set('trypane-python', '1');
+  if (pythonTryPanePreference === '1' || pythonTryPanePreference === '0') {
+    url.searchParams.set('trypane-python', pythonTryPanePreference);
+  }
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
 }
@@ -353,6 +355,12 @@ function showEditor(editing) {
   };
   for (const [id, hidden] of Object.entries(controls)) byId(id).hidden = hidden;
   byId('pcre2-note').hidden = platform.value !== 'pcre2';
+  byId('python-runner-note').hidden = platform.value !== 'python' || !useTryPane('python');
+  const previousPythonRunner = byId('previous-python-runner');
+  const previousPythonUrl = patternUrl(selected?.id, 'python');
+  previousPythonUrl.searchParams.set('trypane-python', '0');
+  previousPythonRunner.href = previousPythonUrl.href;
+  previousPythonRunner.target = editing ? '_blank' : '_self';
   byId('go-note').hidden = platform.value !== 'go';
   detail.querySelector('.pattern-navigation').hidden = editing;
   newPattern.disabled = editing;
@@ -816,7 +824,7 @@ function loadTryPane() {
   if (tryPaneModule) return tryPaneModule;
   loadingTryPane = true;
   syncTestButton();
-  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-4').then(module => {
+  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-5').then(module => {
     syncTryPane = module.createTryPanePreview({
       pattern: activeExpression,
       input,
