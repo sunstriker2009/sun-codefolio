@@ -2,9 +2,9 @@
 set -euo pipefail
 
 site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
-trypane_commit=dc9ab0c8b7507253ee3b35a92334b36a459c6c2f
+trypane_commit=b54931d6aa9229b8bede520f0eddfebafd9aba19
 trypane_version=0.2.0-dev.0
-trypane_sha256=7e8305fcf6731b67c88f06871980bc08bd3e2d2f5cdd57801eeeb3bb5461aa61
+trypane_sha256=842c2190f921e9d5eb68419fa209a05ed5e0915f603d73884cda6dc03559fe7e
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 source_dir="$scratch/source"
@@ -31,7 +31,7 @@ test "$(node -p 'require(process.argv[1]).version' "$package_dir/package.json")"
 bash "$source_dir/tools-build-runtime.sh"
 bash "$source_dir/tools-package-preview.sh" "$trypane_commit"
 runtime_bundle="trypane-regex-$trypane_version"
-module_path="trypane/npm-$trypane_version"
+module_path="trypane/npm-$trypane_version-${trypane_commit:0:12}"
 runtime_path="trypane/runtime-$trypane_commit"
 mkdir -p "$site_regex_dir/$module_path/dist" "$site_regex_dir/$runtime_path"
 cp -R "$package_dir/dist/src" "$site_regex_dir/$module_path/dist/"
@@ -69,11 +69,18 @@ go_path="trypane/go-$trypane_commit"
 bash "$source_dir/runtime/go-regex/build.sh" "$site_regex_dir/$go_path"
 test -s "$site_regex_dir/$go_path/regex.wasm"
 
+# Stage fixed Encoding operations using the same verified .NET/Python assets.
+encoding_path="trypane/encoding-$trypane_commit"
+mkdir -p "$site_regex_dir/$encoding_path"
+cp "$source_dir/runtime/encoding/"{encoding-worker.mjs,javascript.mjs,operation.py} "$site_regex_dir/$encoding_path/"
+bash "$source_dir/runtime/encoding/go/build.sh" "$site_regex_dir/$encoding_path/go"
+test -s "$site_regex_dir/$encoding_path/go/encoding.wasm"
+
 # Rewrite only the staged files; no worker operations are implemented by the host.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" <<'JS'
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" "$encoding_path" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath, encodingPath] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -121,4 +128,14 @@ replaceEntry('preview.mjs', 'const defaultPcre2TryPane = false;', 'const default
 replaceEntry('preview.mjs', 'const defaultGoTryPane = false;', 'const defaultGoTryPane = true;');
 replaceEntry(pcre2Path + '/operation.mjs', './_pcre2/10.49.3/', '../../_pcre2/10.49.3/');
 replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
+const encodingTag = 'trypane-encoding-' + sourceCommit.slice(0, 12) + '-1';
+replaceEntry(encodingPath + '/encoding-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
+replaceEntry(encodingPath + '/encoding-worker.mjs', './csharp/_framework/dotnet.js',
+  '../runtime-' + sourceCommit + '/runtime/wwwroot/_framework/dotnet.js');
+const encodingHost = '../encoding/trypane-encoding.mjs';
+replaceEntry(encodingHost, '../regex/trypane/npm-preview/dist/src/index.js', '../regex/' + modulePath + '/dist/src/index.js');
+replaceEntry(encodingHost, '../regex/trypane/encoding-preview/encoding-worker.mjs', '../regex/' + encodingPath + '/encoding-worker.mjs');
+replaceEntry('../encoding/app.mjs', 'const defaultTryPaneEncoding = false;', 'const defaultTryPaneEncoding = true;');
+replaceEntry('../encoding/app.mjs', './trypane-encoding.mjs?v=encoding-stage-1', './trypane-encoding.mjs?v=' + encodingTag);
+replaceEntry('../encoding/index.html', './app.mjs?v=encoding-stage-1', './app.mjs?v=' + encodingTag);
 JS

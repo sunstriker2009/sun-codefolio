@@ -4,6 +4,7 @@ This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for propose
 
 ## December 2026
 
+- **Encoding & Escaping:** URL component escaping, UTF-8 Base64 round trips, and JSON string escaping use TryPane by default in C#, JavaScript, Python, and Go. The topic links to the previous runner (`trypane-encoding=0`).
 - **PCRE2 and Go Regex:** TryPane is now the default for matching, validation, and saved cases. The pattern pages link to the previous runners. Both TryPane runners limit capture count and large results; PCRE2 also limits engine work.
 - **JavaScript Regex:** TryPane is now the default for matching, validation, and saved cases. Large results are bounded. The pattern page links to the previous runner (`trypane-js=0`).
 - **Python Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Use the previous Python runner via the pattern detail link or `trypane-python=0` if you hit the 128-capture-group limit or need larger results.

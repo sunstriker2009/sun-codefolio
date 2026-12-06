@@ -10,6 +10,7 @@ export function mountTopic({ recipes, platforms, usage, run, normalizeInput = va
   const code = byId('topic-code');
   let recipe;
   let version = 0;
+  let activeRun;
 
   function option(label, value) {
     const element = document.createElement('option');
@@ -23,6 +24,8 @@ export function mountTopic({ recipes, platforms, usage, run, normalizeInput = va
 
   function clear() {
     version++;
+    activeRun?.abort();
+    activeRun = undefined;
     status.textContent = '';
     output.hidden = true;
     runButton.disabled = false;
@@ -78,12 +81,20 @@ export function mountTopic({ recipes, platforms, usage, run, normalizeInput = va
     const current = version;
     runButton.disabled = true;
     status.textContent = 'Running ' + platforms[platformSelect.value] + '…';
-    const result = await run(platformSelect.value, recipe.id, normalizeInput(input.value));
+    const controller = activeRun = new AbortController();
+    let result;
+    try {
+      result = await run(platformSelect.value, recipe.id, normalizeInput(input.value), controller.signal);
+    } catch {
+      result = { status: 'error' };
+    }
     if (current !== version) return;
+    activeRun = undefined;
     runButton.disabled = false;
     const labels = {
       ok: 'Result ready.',
       invalid: 'Enter a valid value in the format shown.',
+      limit: 'The runner reached its input or output limit. Try a shorter value.',
       timeout: 'The runner timed out. Try again.',
       'load-error': 'The runner could not load. Try again.',
     };
