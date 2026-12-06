@@ -2,7 +2,7 @@
 set -euo pipefail
 
 site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
-trypane_commit=320fab5c273e29102725062ac1bc19c437adacda
+trypane_commit=e173e8e4dbb9f437169a95adf555fb38ae5b6108
 trypane_version=0.2.0-dev.0
 trypane_sha256=842c2190f921e9d5eb68419fa209a05ed5e0915f603d73884cda6dc03559fe7e
 scratch=$(mktemp -d)
@@ -83,11 +83,18 @@ cp "$source_dir/runtime/csv/"{csv-worker.mjs,parser.mjs,operation.py} "$site_reg
 bash "$source_dir/runtime/csv/go/build.sh" "$site_regex_dir/$csv_path/go"
 test -s "$site_regex_dir/$csv_path/go/csv.wasm"
 
+# Stage fixed Date & Time operations using the verified .NET/Python assets.
+date_path="trypane/date-$trypane_commit"
+mkdir -p "$site_regex_dir/$date_path"
+cp "$source_dir/runtime/date-time/"{date-worker.mjs,javascript.mjs,operation.py} "$site_regex_dir/$date_path/"
+bash "$source_dir/runtime/date-time/go/build.sh" "$site_regex_dir/$date_path/go"
+test -s "$site_regex_dir/$date_path/go/date.wasm"
+
 # Rewrite only the staged files; no worker operations are implemented by the host.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" "$encoding_path" "$csv_path" <<'JS'
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" "$encoding_path" "$csv_path" "$date_path" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath, encodingPath, csvPath] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath, encodingPath, csvPath, datePath] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -155,4 +162,14 @@ replaceEntry(csvHost, '../regex/trypane/csv-preview/csv-worker.mjs', '../regex/'
 replaceEntry('../csv/app.mjs', 'const defaultTryPaneCsv = false;', 'const defaultTryPaneCsv = true;');
 replaceEntry('../csv/app.mjs', './trypane-csv.mjs?v=csv-stage-1', './trypane-csv.mjs?v=' + csvTag);
 replaceEntry('../csv/index.html', './app.mjs?v=csv-stage-1', './app.mjs?v=' + csvTag);
+const dateTag = 'trypane-date-' + sourceCommit.slice(0, 12) + '-1';
+replaceEntry(datePath + '/date-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
+replaceEntry(datePath + '/date-worker.mjs', './csharp/_framework/dotnet.js',
+  '../runtime-' + sourceCommit + '/runtime/wwwroot/_framework/dotnet.js');
+const dateHost = '../date-time/trypane-date.mjs';
+replaceEntry(dateHost, '../regex/trypane/npm-preview/dist/src/index.js', '../regex/' + modulePath + '/dist/src/index.js');
+replaceEntry(dateHost, '../regex/trypane/date-preview/date-worker.mjs', '../regex/' + datePath + '/date-worker.mjs');
+replaceEntry('../date-time/app.mjs', 'const defaultTryPaneDate = false;', 'const defaultTryPaneDate = true;');
+replaceEntry('../date-time/app.mjs', './trypane-date.mjs?v=date-stage-1', './trypane-date.mjs?v=' + dateTag);
+replaceEntry('../date-time/index.html', './app.mjs?v=date-stage-1', './app.mjs?v=' + dateTag);
 JS
