@@ -39,9 +39,13 @@ const matchOutput = byId('match-output');
 const highlightedInput = byId('highlighted-input');
 const matchPicker = byId('match-picker');
 const matchResult = byId('match-result');
-const tryPanePreview = new URLSearchParams(location.search).get('trypane') === '1';
+// The packaged site build enables this; the manual legacy build does not.
+const defaultTryPane = false;
+const tryPanePreference = new URLSearchParams(location.search).get('trypane');
+const useTryPane = tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0');
 let syncTryPane;
 let tryPaneRunner;
+let loadingTryPane = false;
 const backupFile = byId('backup-file');
 const backupStatus = byId('backup-status');
 const runners = Object.fromEntries(Object.keys(platforms).map(key => [key, createRunner(key)]));
@@ -96,7 +100,7 @@ function button(text, act) {
 
 function patternUrl(id, engine) {
   const url = new URL('./', location.href);
-  if (tryPanePreview) url.searchParams.set('trypane', '1');
+  if (tryPanePreference === '1' || tryPanePreference === '0') url.searchParams.set('trypane', tryPanePreference);
   if (id) url.searchParams.set('pattern', id);
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
@@ -266,7 +270,7 @@ function activeExpression() {
 }
 
 function syncTestButton() {
-  testButton.disabled = validating || casePanel.busy || !activeExpression();
+  testButton.disabled = validating || casePanel.busy || !activeExpression() || (loadingTryPane && platform.value === 'csharp');
 }
 
 function clearTest() {
@@ -358,6 +362,7 @@ function renderDraft() {
   editorStatus.textContent = '';
   clearTest();
   casePanel.render(draft.testCases, true);
+  syncRegexPane();
 }
 
 function renderRecipe(entry, changed) {
@@ -411,6 +416,7 @@ function renderDetail(entry) {
   renderRecipe(entry, changed);
   casePanel.render(entry.testCases, false);
   renderPersonal();
+  syncRegexPane();
 }
 
 function readLocation() {
@@ -427,7 +433,6 @@ function readLocation() {
   linked = Boolean(entry);
   renderDetail(entry ?? patterns[0]);
   renderResults();
-  syncTryPane?.();
 }
 
 search.addEventListener('input', renderResults);
@@ -436,13 +441,11 @@ function changePlatform(engine) {
   platform.value = engine;
   if (draft) {
     renderDraft();
-    syncTryPane?.();
     return;
   }
   history.replaceState(history.state, '', patternUrl(linked ? selected.id : null, engine));
   renderDetail(selected);
   renderResults();
-  syncTryPane?.();
 }
 
 platform.addEventListener('change', () => changePlatform(platform.value));
@@ -503,8 +506,8 @@ function setValidating(value) {
 }
 
 async function runRegex(engine, pattern, text, mode, signal) {
-  if (tryPanePreview && engine === 'csharp') {
-    const runner = await tryPaneRunner;
+  if (useTryPane && engine === 'csharp') {
+    const runner = await loadTryPane();
     if (signal?.aborted) return { status: 'canceled' };
     if (runner) return runner(pattern, text, mode, signal);
   }
@@ -692,7 +695,7 @@ function showMatches(result, text) {
 
 byId('try-it').addEventListener('submit', async event => {
   event.preventDefault();
-  if (syncTryPane && platform.value === 'csharp') return;
+  if ((loadingTryPane || syncTryPane) && platform.value === 'csharp') return;
   if (casePanel.busy) return;
   clearTest();
   const expression = activeExpression();
@@ -791,10 +794,17 @@ byId('share-backup').addEventListener('click', async () => {
   }
 });
 
-updateTagOptions();
-readLocation();
-if (tryPanePreview) {
-  tryPaneRunner = import('./trypane-host.mjs?v=trypane-preview-2').then(({ createTryPanePreview, createTryPaneRegexRunner }) => {
+function syncRegexPane() {
+  if (!useTryPane) return;
+  if (syncTryPane) syncTryPane();
+  else if (platform.value === 'csharp') void loadTryPane();
+}
+
+function loadTryPane() {
+  if (tryPaneRunner) return tryPaneRunner;
+  loadingTryPane = true;
+  syncTestButton();
+  tryPaneRunner = import('./trypane-host.mjs?v=trypane-preview-3').then(({ createTryPanePreview, createTryPaneRegexRunner }) => {
     syncTryPane = createTryPanePreview({
       pattern: activeExpression,
       input,
@@ -808,6 +818,16 @@ if (tryPanePreview) {
     syncTryPane();
     return createTryPaneRegexRunner();
   }).catch(() => {
-    testStatus.textContent = 'TryPane preview could not load. CodeFolio Try It is available.';
+    if (platform.value === 'csharp') {
+      testStatus.textContent = 'TryPane could not load. The previous C# runner is available.';
+    }
+    return undefined;
+  }).finally(() => {
+    loadingTryPane = false;
+    syncTestButton();
   });
+  return tryPaneRunner;
 }
+
+updateTagOptions();
+readLocation();

@@ -15,7 +15,10 @@ try {
   page.on('request', request => requests.push(new URL(request.url()).pathname));
   page.on('pageerror', error => errors.push(error.message));
   const regex = new URL('regex/', process.argv[2]);
-  await page.goto(new URL('?pattern=signed-integer&trypane=1', regex).href);
+  const packaged = process.env.CODEFOLIO_TRYPANE_PREVIEW === 'package';
+  const start = new URL('?pattern=signed-integer', regex);
+  if (!packaged) start.searchParams.set('trypane', '1');
+  await page.goto(start.href);
   const pane = page.locator('#trypane-preview-root .try-pane');
   await pane.waitFor();
   assert.equal(await page.locator('#test-button').isVisible(), false);
@@ -77,16 +80,22 @@ try {
   await page.getByLabel('Detail platform').selectOption('javascript');
   assert.equal(await pane.count(), 0);
   assert.equal(await page.locator('#test-button').isVisible(), true);
-  assert.equal(new URL(page.url()).searchParams.get('trypane'), '1');
+  assert.equal(new URL(page.url()).searchParams.get('trypane'), packaged ? null : '1');
   await page.getByLabel('Detail platform').selectOption('csharp');
   await pane.waitFor();
   assert.equal(await input.inputValue(), '3.5');
 
   requests.length = 0;
-  await page.goto(new URL('?pattern=signed-integer', regex).href);
+  await page.goto(new URL('?pattern=signed-integer&trypane=0', regex).href);
   assert.equal(await pane.count(), 0);
   assert.equal(await page.locator('#test-button').isVisible(), true);
-  assert(!requests.some(path => path.includes('/trypane/')), 'Default Regex requested TryPane');
+  await page.getByLabel('Test text').fill('-42');
+  await page.locator('#test-button').click();
+  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('csharp');
+  assert.equal(new URL(page.url()).searchParams.get('trypane'), '0');
+  assert(!requests.some(path => path.includes('/trypane/')), 'The explicit fallback requested TryPane');
 
   if (process.env.CODEFOLIO_TRYPANE_PREVIEW === 'package') {
     // The catalog validates custom patterns before saving. Exercise the mounted
@@ -119,8 +128,29 @@ try {
     await fixture.getByRole('status').getByText('Match.', { exact: true }).waitFor();
     assert.equal(await fixture.locator('mark').textContent(), '-42');
   }
+  if (packaged) {
+    // A direct link to another platform must not load TryPane just to show its runner.
+    requests.length = 0;
+    await page.goto(new URL('?pattern=signed-integer&platform=javascript', regex).href);
+    await page.getByLabel('Test text').fill('-42');
+    await page.locator('#test-button').click();
+    await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+    assert(!requests.some(path => path.includes('/trypane/') || path.endsWith('/trypane-host.mjs')));
+
+    await page.goto(new URL('?pattern=signed-integer&trypane=1', regex).href);
+    await pane.waitFor();
+
+    // A failed package-module request leaves the previous C# runner usable.
+    await page.route('**/trypane-host.mjs?*', route => route.abort());
+    await page.goto(new URL('?pattern=signed-integer', regex).href);
+    await page.locator('#test-status').getByText(/TryPane could not load/).waitFor();
+    assert.equal(await pane.count(), 0);
+    await page.getByLabel('Test text').fill('-42');
+    await page.locator('#test-button').click();
+    await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+  }
   assert.deepEqual(errors, []);
-  console.log('TryPane opt-in CodeFolio integration passed in Chromium.');
+  console.log('TryPane C# matching, cancellation, and fallback passed in Chromium.');
 } finally {
   await browser.close();
 }

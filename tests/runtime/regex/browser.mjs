@@ -25,6 +25,11 @@ try {
   });
   const root = new URL(process.argv[2]);
   const regex = new URL('regex/', root);
+  const gotoLegacy = destination => {
+    const url = new URL(destination);
+    url.searchParams.set('trypane', '0');
+    return page.goto(url.href);
+  };
   const input = page.getByLabel('Test text');
   const test = page.getByRole('button', { name: 'Run', exact: true });
   const examples = page.getByRole('combobox', { name: 'Load example' });
@@ -60,6 +65,7 @@ try {
   await page.goto(root.href);
   await page.getByRole('link', { name: /^Regex/ }).click();
   await page.waitForURL(regex.href);
+  await gotoLegacy(regex);
   await page.getByRole('heading', { level: 1, name: 'Regex', exact: true }).waitFor();
   assert.equal(await page.getByRole('banner').getByRole('link', { name: 'Playground', exact: true }).count(), 0);
   await page.getByRole('heading', { name: 'Patterns (' + patterns.length + ')', exact: true }).waitFor();
@@ -117,7 +123,7 @@ try {
   assert.equal(await search.inputValue(), 'ascii digits');
   assert.equal(new URL(page.url()).searchParams.get('platform'), 'javascript');
 
-  await page.goto(new URL('?pattern=structured-log-line&platform=javascript', regex).href);
+  await gotoLegacy(new URL('?pattern=structured-log-line&platform=javascript', regex).href);
   await page.getByText('Expected captures and usage', { exact: true }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   const recipeBounds = await page.locator('#recipe-usage pre').boundingBox();
@@ -126,7 +132,7 @@ try {
 
   const pythonRequests = () => requests.filter(url => url.includes('/_python/'));
   const detailPlatform = page.getByLabel('Detail platform');
-  await page.goto(new URL('?pattern=signed-integer', regex).href);
+  await gotoLegacy(new URL('?pattern=signed-integer', regex).href);
   await detailPlatform.selectOption('python');
   assert.equal(pythonRequests().length, 0);
   const firstPython = await run('-42', 'Match.');
@@ -160,7 +166,7 @@ try {
   console.log(`Go at 390 px in Chromium: ${firstGo} ms first test, ${repeatGo} ms repeat test.`);
 
   const quoted = patterns.find(entry => entry.id === 'double-quoted-string');
-  await page.goto(new URL('?pattern=double-quoted-string&platform=go', regex).href);
+  await gotoLegacy(new URL('?pattern=double-quoted-string&platform=go', regex).href);
   await page.getByText('Expected captures and usage', { exact: true }).click();
   await page.locator('#recipe-captures').getByText(/Quoted contents/).waitFor();
   assert.match(await page.locator('#recipe-code').textContent(), /regexp\.MustCompile/);
@@ -182,7 +188,7 @@ try {
       const url = new URL(regex);
       url.searchParams.set('platform', engine);
       url.searchParams.set('pattern', entry.id);
-      await page.goto(url.href);
+      await gotoLegacy(url);
       if (!entry.expressions[engine]) {
         assert.equal(await test.isDisabled(), true);
         continue;
@@ -200,7 +206,7 @@ try {
       await run(entry.examples.noMatch, 'No match.');
     }
     const decimal = new URL('?platform=' + engine + '&pattern=decimal-number', regex);
-    await page.goto(decimal.href);
+    await gotoLegacy(decimal);
     await run('-12.50', 'Match.');
     assert.match(await page.locator('#match-result').textContent(), /Group 3 · "50"/);
     await run('12', 'Match.');
@@ -208,14 +214,14 @@ try {
   }
 
   async function setPersonal(id, engine, tag) {
-    await page.goto(new URL('?platform=' + engine + '&pattern=' + id, regex).href);
+    await gotoLegacy(new URL('?platform=' + engine + '&pattern=' + id, regex).href);
     await page.getByRole('button', { name: 'Favorite', exact: true }).click();
     await page.getByRole('button', { name: 'Add a tag', exact: true }).click();
     await page.getByLabel('Tag name').fill(tag);
     await page.locator('#tag-editor').getByRole('button', { name: 'Add tag', exact: true }).click();
     await page.getByRole('button', { name: 'Remove tag ' + tag }).waitFor();
   }
-  await page.goto(regex.href);
+  await gotoLegacy(regex);
   const matchPicker = page.getByLabel('Inspect match');
   const marks = page.locator('#highlighted-input mark');
   const matchResult = page.locator('#match-result');
@@ -314,7 +320,7 @@ try {
   assert.ok(patternBox && copyBox && copyBox.x > patternBox.x);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1280);
   await page.setViewportSize({ width: 390, height: 850 });
-  await page.goto(regex.href);
+  await gotoLegacy(regex);
   const customCsharp = patterns.find(entry => entry.id === 'signed-integer').expressions.csharp;
   const customPython = String.raw`(?P<word>café)\b`;
   const customPcre2 = String.raw`prefix:\K(\p{L}++)`;

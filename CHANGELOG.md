@@ -2,6 +2,10 @@
 
 This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for proposed changes.
 
+## December 2026
+
+- **C# Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Existing saved patterns and backups still work. Add `trypane=0` to a Regex link to use the previous C# runner. Other engines are unchanged.
+
 ## Current public baseline
 
 - **Regex:** Compare C#, JavaScript, Python, PCRE2, and Go engines. Inspect the first match or up to 100 matches and their captures. Custom patterns, saved test cases, tags, and favorites are stored in your browser and can be backed up as JSON. Some patterns are engine-specific.

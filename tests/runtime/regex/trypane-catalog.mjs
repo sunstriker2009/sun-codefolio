@@ -38,7 +38,7 @@ try {
     };
   });
 
-  const url = new URL('regex/?trypane=1', process.argv[2]);
+  const url = new URL('regex/', process.argv[2]);
   await page.goto(url.href);
   const calls = () => page.evaluate(() => window.regexTrace.calls);
   const expression = page.getByLabel('Pattern expression');
@@ -66,7 +66,7 @@ try {
   await save.click();
   await page.getByRole('heading', { name: 'Opt-in test pattern', exact: true }).waitFor();
   const savedUrl = new URL(page.url());
-  assert.equal(savedUrl.searchParams.get('trypane'), '1');
+  assert.equal(savedUrl.searchParams.get('trypane'), null);
   assert.deepEqual(await calls(), [['package', 'validate', ''], ['package', 'validate', '']]);
 
   await casesTab.click();
@@ -106,15 +106,15 @@ try {
   await page.locator('#backup-status').getByText('Imported 1 pattern, 0 tags, and 0 favorites.').waitFor();
   assert.deepEqual((await calls()).slice(-2), [['package', 'validate', ''], ['javascript', 'validate', '']]);
 
-  // The same browser-local cases still work without the flag (native worker).
-  savedUrl.searchParams.delete('trypane');
+  // The same browser-local cases still work with the explicit native fallback.
+  savedUrl.searchParams.set('trypane', '0');
   await page.goto(savedUrl.href);
   await casesTab.click();
   await run.click();
   await caseStatus.getByText('2 passed, 0 failed, 0 errors.').waitFor();
   assert.deepEqual(await calls(), [['csharp', 'match', 'catalog'], ['csharp', 'match', '42']]);
   assert.deepEqual(errors, []);
-  console.log('Packaged C# validation, backup import, saved cases, stop/retry, and unflagged fallback passed.');
+  console.log('Packaged C# validation, backup import, saved cases, stop/retry, and explicit fallback passed.');
 } finally {
   await browser.close();
 }
