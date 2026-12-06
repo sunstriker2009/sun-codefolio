@@ -14,7 +14,7 @@ try {
   const errors = [], requests = [];
   page.on('request', request => requests.push(new URL(request.url()).pathname));
   page.on('pageerror', error => errors.push(error.message));
-  const url = new URL('regex/?pattern=signed-integer&platform=python', process.argv[2]);
+  const url = new URL('regex/?pattern=signed-integer&platform=python&trypane-go=0', process.argv[2]);
   const testText = page.getByLabel('Test text');
 
   await page.goto(url.href);

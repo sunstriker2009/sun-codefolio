@@ -19,7 +19,7 @@ try {
   const errors = [], requests = [];
   page.on('request', request => requests.push(new URL(request.url())));
   page.on('pageerror', error => errors.push(error.message));
-  const url = new URL('regex/?pattern=signed-integer&platform=javascript', process.argv[2]);
+  const url = new URL('regex/?pattern=signed-integer&platform=javascript&trypane-go=0', process.argv[2]);
   const input = page.getByLabel('Test text');
   const pane = page.locator('#trypane-preview-root .try-pane');
   const jsWorker = path => /\/trypane\/javascript-[a-f0-9]{40}\/regex-worker\.mjs$/.test(path);

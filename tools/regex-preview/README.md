@@ -27,14 +27,16 @@ runner, select **Use the previous JavaScript runner** on the pattern page or add
 `trypane-js=0` to its URL. This choice carries through navigation and copied
 links; older `trypane-js=1` links still work.
 
-### PCRE2 Regex preview
+### PCRE2 and Go Regex
 
-Add `platform=pcre2&trypane-pcre2=1` to the Regex URL to try TryPane matching,
-pattern validation (including backups), and saved cases. Both runners use the
-same PCRE2 WebAssembly build. The preview limits patterns to 128 capture groups
-and applies tighter match, depth, and result limits. Remove `trypane-pcre2=1`
-to return to the existing runner. The flag carries through navigation and
-copied links.
+TryPane handles matching, validation (including backups), and saved cases for
+PCRE2 and Go Regex. PCRE2 reuses the existing WebAssembly runtime; TryPane's
+Go worker runs the precompiled Go `regexp` engine, not editable Go scripts.
+Both cap patterns at 128 capture groups and limit large results. PCRE2 also
+uses tighter match and depth limits. Select **Use the previous PCRE2 runner**
+or **Use the previous Go runner** in the pattern detail to opt out. The links
+add `trypane-pcre2=0` or `trypane-go=0`, which carry through navigation and
+copied pattern links. Older `trypane-pcre2=1` links still work.
 
 ## Build and run
 

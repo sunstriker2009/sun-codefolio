@@ -16,7 +16,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const regex = new URL('regex/', process.argv[2]);
   const packaged = process.env.CODEFOLIO_TRYPANE_PREVIEW === 'package';
-  const start = new URL('?pattern=signed-integer', regex);
+  const start = new URL('?pattern=signed-integer&trypane-go=0', regex);
   if (!packaged) start.searchParams.set('trypane', '1');
   await page.goto(start.href);
   const pane = page.locator('#trypane-preview-root .try-pane');
@@ -86,7 +86,7 @@ try {
   assert.equal(await input.inputValue(), '3.5');
 
   requests.length = 0;
-  await page.goto(new URL('?pattern=signed-integer&trypane=0', regex).href);
+  await page.goto(new URL('?pattern=signed-integer&trypane=0&trypane-go=0', regex).href);
   assert.equal(await pane.count(), 0);
   assert.equal(await page.locator('#test-button').isVisible(), true);
   await page.getByLabel('Test text').fill('-42');
@@ -131,7 +131,7 @@ try {
   if (packaged) {
     // A direct link to another platform must not load TryPane just to show its runner.
     requests.length = 0;
-    await page.goto(new URL('?pattern=signed-integer&platform=go', regex).href);
+    await page.goto(new URL('?pattern=signed-integer&platform=go&trypane-go=0', regex).href);
     await page.getByLabel('Test text').fill('-42');
     await page.locator('#test-button').click();
     await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();

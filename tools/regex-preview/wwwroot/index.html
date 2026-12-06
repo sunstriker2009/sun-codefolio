@@ -9,7 +9,7 @@
   <link rel="icon" href="../branding/assets/icons/icon-32.png">
   <link rel="stylesheet" href="../shared/styles.css?v=topic-controls-1">
   <link rel="stylesheet" href="./preview.css?v=trypane-preview-1">
-  <script type="module" src="./preview.mjs?v=trypane-preview-8"></script>
+  <script type="module" src="./preview.mjs?v=trypane-preview-9"></script>
 </head>
 <body>
   <header class="site-header">
@@ -155,6 +155,14 @@
         <p id="python-runner-note" class="muted" hidden>
           TryPane supports up to 128 capture groups and limits large results.
           <a id="previous-python-runner" rel="noopener">Use the previous Python runner</a>.
+        </p>
+        <p id="pcre2-runner-note" class="muted" hidden>
+          TryPane supports up to 128 capture groups and limits engine work and large results.
+          <a id="previous-pcre2-runner" rel="noopener">Use the previous PCRE2 runner</a>.
+        </p>
+        <p id="go-runner-note" class="muted" hidden>
+          TryPane supports up to 128 capture groups and limits large results.
+          <a id="previous-go-runner" rel="noopener">Use the previous Go runner</a>.
         </p>
         <p id="pcre2-note" class="muted" hidden>
           Enter a raw PCRE2 expression. PHP’s <code>preg_match</code> uses

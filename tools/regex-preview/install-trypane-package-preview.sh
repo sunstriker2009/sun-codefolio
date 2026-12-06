@@ -2,7 +2,7 @@
 set -euo pipefail
 
 site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
-trypane_commit=4aec16b1a4491528b8b74151815cbfc0062d00e6
+trypane_commit=dc9ab0c8b7507253ee3b35a92334b36a459c6c2f
 trypane_version=0.2.0-dev.0
 trypane_sha256=7e8305fcf6731b67c88f06871980bc08bd3e2d2f5cdd57801eeeb3bb5461aa61
 scratch=$(mktemp -d)
@@ -64,11 +64,16 @@ test -s "$site_regex_dir/_pcre2/10.49.3/lib/index.js"
 test -s "$site_regex_dir/_pcre2/10.49.3/dist/pcre2.js"
 cp "$source_dir/prototype/browser-pcre2/"{regex-worker.mjs,operation.mjs} "$site_regex_dir/$pcre2_path/"
 
+# Build only the fixed Go Regex operation from the pinned TryPane source.
+go_path="trypane/go-$trypane_commit"
+bash "$source_dir/runtime/go-regex/build.sh" "$site_regex_dir/$go_path"
+test -s "$site_regex_dir/$go_path/regex.wasm"
+
 # Rewrite only the staged files; no worker operations are implemented by the host.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" <<'JS'
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -94,24 +99,26 @@ replace('const packagedRegex = false;', 'const packagedRegex = true;');
 replace('./trypane/python-preview/regex-worker.mjs', './' + pythonPath + '/regex-worker.mjs');
 replace('./trypane/javascript-preview/regex-worker.mjs', './' + javascriptPath + '/regex-worker.mjs');
 replace('./trypane/pcre2-preview/regex-worker.mjs', './' + pcre2Path + '/regex-worker.mjs');
+replace('./trypane/go-preview/regex-worker.mjs', './' + goPath + '/regex-worker.mjs');
 if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
 writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after updating the packaged runner.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-pcre2-1';
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-all-regex1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-8', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-8', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-9', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-9', './preview.mjs?v=' + versionTag);
 replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
 replaceEntry('preview.mjs', 'const defaultPythonTryPane = false;', 'const defaultPythonTryPane = true;');
 replaceEntry('preview.mjs', 'const defaultJavaScriptTryPane = false;', 'const defaultJavaScriptTryPane = true;');
-replaceEntry('preview.mjs', 'const packagedPcre2Preview = false;', 'const packagedPcre2Preview = true;');
+replaceEntry('preview.mjs', 'const defaultPcre2TryPane = false;', 'const defaultPcre2TryPane = true;');
+replaceEntry('preview.mjs', 'const defaultGoTryPane = false;', 'const defaultGoTryPane = true;');
 replaceEntry(pcre2Path + '/operation.mjs', './_pcre2/10.49.3/', '../../_pcre2/10.49.3/');
 replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
 JS
