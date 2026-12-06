@@ -8,6 +8,14 @@ On CodeFolio’s published site, C# Regex uses the pinned TryPane package (`0.2.
 
 On a custom pattern, open the **Saved test cases** tab and edit the pattern to add up to 20 named cases with input and an expected match or no-match result. **Run cases** uses the selected engine and works while you edit the pattern. Saving the pattern stores its test cases in this browser and includes them in Regex backups. Ordinary Try It input stays in the current page.
 
+### Python Regex preview
+
+Add `platform=python&trypane-python=1` to the Regex URL to try the packaged Python
+Regex runner for interactive runs, pattern validation (including backups), and
+saved cases. Remove `trypane-python=1` to use the existing Python runner. The
+preview shares the site's pinned Pyodide runtime and does not execute editable
+Python scripts. It limits patterns to 128 capture groups and bounds large results.
+
 ## Build and run
 
 Use Node.js 24, the .NET 10 SDK with its WebAssembly workload, and the Go SDK version in [`.go-version`](.go-version). The build downloads and verifies the pinned [Pyodide core runtime](https://github.com/pyodide/pyodide/tree/314.0.8) and [PCRE2 WebAssembly package](https://github.com/gudoshnikovn/pcre2-wasm). It builds the Go runtime and the pinned TryPane bundle from source and publishes all runtime assets alongside the site. Build into a fresh output directory and serve it over HTTP.

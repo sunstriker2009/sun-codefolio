@@ -8,11 +8,14 @@ const browser = await chromium.launch(executablePath ? {
 } : {});
 
 try {
+  const python = process.env.CODEFOLIO_TEST_TRYPANE_ENGINE === 'python';
+  const engine = python ? 'python' : 'csharp';
+  const packageKind = 'package-' + engine;
   const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
   page.setDefaultTimeout(35_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
+  await page.addInitScript(target => {
     const trace = window.regexTrace = { calls: [], hold: false, stopped: 0 };
     window.Worker = class extends Worker {
       constructor(url, options) {
@@ -20,11 +23,12 @@ try {
         this.workerUrl = new URL(url, location.href);
       }
       postMessage(message, ...rest) {
-        const kind = this.workerUrl.pathname.includes('/trypane/runtime-') ? 'package'
-          : this.workerUrl.searchParams.get('platform');
+        const path = this.workerUrl.pathname;
+        const kind = path.includes('/trypane/runtime-') ? 'package-csharp'
+          : path.includes('/trypane/python-') ? 'package-python' : this.workerUrl.searchParams.get('platform');
         trace.calls.push([kind, message.mode ?? message.operation, message.text ?? message.input]);
         // Hold exactly one real worker request so the Stop assertion is deterministic.
-        if (trace.hold && kind === 'package' && message.mode === 'first') {
+        if (trace.hold && kind === target && message.mode === 'first') {
           this.held = true;
           trace.hold = false;
           return;
@@ -36,9 +40,9 @@ try {
         super.terminate();
       }
     };
-  });
+  }, packageKind);
 
-  const url = new URL('regex/', process.argv[2]);
+  const url = new URL(python ? 'regex/?platform=python&trypane-python=1' : 'regex/', process.argv[2]);
   await page.goto(url.href);
   const calls = () => page.evaluate(() => window.regexTrace.calls);
   const expression = page.getByLabel('Pattern expression');
@@ -48,9 +52,9 @@ try {
   await page.getByLabel('Pattern title').fill('Opt-in test pattern');
   await expression.fill('(');
   await save.click();
-  await editorStatus.getByText(/C# \/ \.NET 10 · Invalid C# pattern/).waitFor();
+  await editorStatus.getByText(python ? /Python · Invalid Python pattern/ : /C# \/ \.NET 10 · Invalid C# pattern/).waitFor();
   assert.equal(await expression.getAttribute('aria-invalid'), 'true');
-  assert.deepEqual(await calls(), [['package', 'validate', '']]);
+  assert.deepEqual(await calls(), [[packageKind, 'validate', '']]);
 
   await expression.fill('^[a-z]+$');
   const casesTab = page.getByRole('tab', { name: /^Saved test cases/ });
@@ -67,14 +71,15 @@ try {
   await page.getByRole('heading', { name: 'Opt-in test pattern', exact: true }).waitFor();
   const savedUrl = new URL(page.url());
   assert.equal(savedUrl.searchParams.get('trypane'), null);
-  assert.deepEqual(await calls(), [['package', 'validate', ''], ['package', 'validate', '']]);
+  assert.equal(savedUrl.searchParams.get('trypane-python'), python ? '1' : null);
+  assert.deepEqual(await calls(), [[packageKind, 'validate', ''], [packageKind, 'validate', '']]);
 
   await casesTab.click();
   const run = panel.getByRole('button', { name: 'Run cases' });
   const caseStatus = panel.getByRole('status');
   await run.click();
   await caseStatus.getByText('2 passed, 0 failed, 0 errors.').waitFor();
-  assert.deepEqual((await calls()).slice(-2), [['package', 'first', 'catalog'], ['package', 'first', '42']]);
+  assert.deepEqual((await calls()).slice(-2), [[packageKind, 'first', 'catalog'], [packageKind, 'first', '42']]);
   await page.evaluate(() => { window.regexTrace.hold = true; });
   const previousCount = (await calls()).length;
   await run.click();
@@ -85,36 +90,40 @@ try {
   assert.equal((await calls()).length, previousCount + 1);
   await run.click();
   await caseStatus.getByText('2 passed, 0 failed, 0 errors.').waitFor();
-  assert.deepEqual((await calls()).slice(-2), [['package', 'first', 'catalog'], ['package', 'first', '42']]);
+  assert.deepEqual((await calls()).slice(-2), [[packageKind, 'first', 'catalog'], [packageKind, 'first', '42']]);
 
   await page.getByRole('button', { name: 'Back to results' }).click();
   const backup = {
     format: 'codefolio.regex-backup', version: 3, tags: {}, favorites: [],
     customPatterns: [{
       id: 'custom-c150da66-d318-4271-98d6-38a65ac3024e', source: 'custom',
-      title: 'Imported opt-in pattern', expressions: { csharp: '(', javascript: '^b+$' }, testCases: [],
+      title: 'Imported test pattern', expressions: { [engine]: '(', javascript: '^b+$' }, testCases: [],
     }],
   };
   const upload = () => page.locator('#backup-file').setInputFiles({
     name: 'test-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   });
   await upload();
-  await page.locator('#backup-status').getByText(/Imported opt-in pattern · C# \/ \.NET 10 · Invalid C# pattern/).waitFor();
-  assert.deepEqual((await calls()).at(-1), ['package', 'validate', '']);
-  backup.customPatterns[0].expressions.csharp = '^b+$';
+  await page.locator('#backup-status').getByText(python
+    ? /Imported test pattern · Python · Invalid Python pattern/
+    : /Imported test pattern · C# \/ \.NET 10 · Invalid C# pattern/).waitFor();
+  assert.deepEqual((await calls()).at(-1), [packageKind, 'validate', '']);
+  backup.customPatterns[0].expressions[engine] = '^b+$';
   await upload();
   await page.locator('#backup-status').getByText('Imported 1 pattern, 0 tags, and 0 favorites.').waitFor();
-  assert.deepEqual((await calls()).slice(-2), [['package', 'validate', ''], ['javascript', 'validate', '']]);
+  const importCalls = [[packageKind, 'validate', ''], ['javascript', 'validate', '']];
+  assert.deepEqual((await calls()).slice(-2), python ? importCalls.reverse() : importCalls);
 
   // The same browser-local cases still work with the explicit native fallback.
-  savedUrl.searchParams.set('trypane', '0');
+  if (python) savedUrl.searchParams.delete('trypane-python');
+  else savedUrl.searchParams.set('trypane', '0');
   await page.goto(savedUrl.href);
   await casesTab.click();
   await run.click();
   await caseStatus.getByText('2 passed, 0 failed, 0 errors.').waitFor();
-  assert.deepEqual(await calls(), [['csharp', 'match', 'catalog'], ['csharp', 'match', '42']]);
+  assert.deepEqual(await calls(), [[engine, 'match', 'catalog'], [engine, 'match', '42']]);
   assert.deepEqual(errors, []);
-  console.log('Packaged C# validation, backup import, saved cases, stop/retry, and explicit fallback passed.');
+  console.log('Packaged ' + engine + ' validation, backup import, saved cases, stop/retry, and fallback passed.');
 } finally {
   await browser.close();
 }
