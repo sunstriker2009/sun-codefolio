@@ -43,11 +43,14 @@ const matchResult = byId('match-result');
 const defaultTryPane = false;
 const defaultPythonTryPane = false;
 const defaultJavaScriptTryPane = false;
+const packagedPcre2Preview = false;
 const regexPreferences = new URLSearchParams(location.search);
 const tryPanePreference = regexPreferences.get('trypane');
 const pythonTryPanePreference = regexPreferences.get('trypane-python');
 const javascriptTryPanePreference = regexPreferences.get('trypane-js');
+const pcre2Preview = packagedPcre2Preview && regexPreferences.get('trypane-pcre2') === '1';
 function useTryPane(engine) {
+  if (engine === 'pcre2') return pcre2Preview;
   if (engine === 'javascript') return defaultJavaScriptTryPane && javascriptTryPanePreference !== '0';
   return engine === 'csharp'
     ? tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0')
@@ -119,6 +122,7 @@ function patternUrl(id, engine) {
   if (javascriptTryPanePreference === '1' || javascriptTryPanePreference === '0') {
     url.searchParams.set('trypane-js', javascriptTryPanePreference);
   }
+  if (pcre2Preview) url.searchParams.set('trypane-pcre2', '1');
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
 }
@@ -834,7 +838,7 @@ function loadTryPane() {
   if (tryPaneModule) return tryPaneModule;
   loadingTryPane = true;
   syncTestButton();
-  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-7').then(module => {
+  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-8').then(module => {
     syncTryPane = module.createTryPanePreview({
       pattern: activeExpression,
       input,

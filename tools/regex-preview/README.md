@@ -27,6 +27,15 @@ runner, select **Use the previous JavaScript runner** on the pattern page or add
 `trypane-js=0` to its URL. This choice carries through navigation and copied
 links; older `trypane-js=1` links still work.
 
+### PCRE2 Regex preview
+
+Add `platform=pcre2&trypane-pcre2=1` to the Regex URL to try TryPane matching,
+pattern validation (including backups), and saved cases. Both runners use the
+same PCRE2 WebAssembly build. The preview limits patterns to 128 capture groups
+and applies tighter match, depth, and result limits. Remove `trypane-pcre2=1`
+to return to the existing runner. The flag carries through navigation and
+copied links.
+
 ## Build and run
 
 Use Node.js 24, the .NET 10 SDK with its WebAssembly workload, and the Go SDK version in [`.go-version`](.go-version). The build downloads and verifies the pinned [Pyodide core runtime](https://github.com/pyodide/pyodide/tree/314.0.8) and [PCRE2 WebAssembly package](https://github.com/gudoshnikovn/pcre2-wasm). It builds the Go runtime and the pinned TryPane bundle from source and publishes all runtime assets alongside the site. Build into a fresh output directory and serve it over HTTP.
