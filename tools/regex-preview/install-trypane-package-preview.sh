@@ -91,17 +91,17 @@ writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after updating the packaged runner.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-js1';
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-js-default1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-6', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-6', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-7', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-7', './preview.mjs?v=' + versionTag);
 replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
 replaceEntry('preview.mjs', 'const defaultPythonTryPane = false;', 'const defaultPythonTryPane = true;');
-replaceEntry('preview.mjs', 'const packagedJavaScriptPreview = false;', 'const packagedJavaScriptPreview = true;');
+replaceEntry('preview.mjs', 'const defaultJavaScriptTryPane = false;', 'const defaultJavaScriptTryPane = true;');
 replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
 JS

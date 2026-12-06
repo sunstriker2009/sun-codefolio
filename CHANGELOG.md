@@ -4,6 +4,7 @@ This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for propose
 
 ## December 2026
 
+- **JavaScript Regex:** TryPane is now the default for matching, validation, and saved cases. Large results are bounded. The pattern page links to the previous runner (`trypane-js=0`).
 - **Python Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Use the previous Python runner via the pattern detail link or `trypane-python=0` if you hit the 128-capture-group limit or need larger results.
 - **C# Regex:** TryPane is now the default for interactive runs, pattern validation, and saved cases. Existing saved patterns and backups still work. Add `trypane=0` to a Regex link to use the previous C# runner.
 

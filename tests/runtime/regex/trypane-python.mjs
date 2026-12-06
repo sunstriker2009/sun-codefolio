@@ -72,7 +72,7 @@ try {
   assert.equal(results.groupLimit[1].status, 'invalid');
   assert.match(results.groupLimit[1].message, /128 capture groups/);
 
-  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('go');
   assert.equal(await pane.count(), 0);
   await page.getByLabel('Detail platform').selectOption('python');
   await pane.waitFor();
@@ -88,7 +88,7 @@ try {
   await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
   assert(requests.some(path => path.endsWith('/python-regex.mjs')));
   assert(!requests.some(path => path.includes('/trypane/') || path.endsWith('/trypane-host.mjs')));
-  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('go');
   await page.getByLabel('Detail platform').selectOption('python');
   assert.equal(new URL(page.url()).searchParams.get('trypane-python'), '0');
   assert.equal(await pane.count(), 0);

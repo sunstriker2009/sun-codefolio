@@ -42,13 +42,13 @@ const matchResult = byId('match-result');
 // The packaged site build enables this; the manual legacy build does not.
 const defaultTryPane = false;
 const defaultPythonTryPane = false;
-const packagedJavaScriptPreview = false;
+const defaultJavaScriptTryPane = false;
 const regexPreferences = new URLSearchParams(location.search);
 const tryPanePreference = regexPreferences.get('trypane');
 const pythonTryPanePreference = regexPreferences.get('trypane-python');
-const javascriptPreview = packagedJavaScriptPreview && regexPreferences.get('trypane-js') === '1';
+const javascriptTryPanePreference = regexPreferences.get('trypane-js');
 function useTryPane(engine) {
-  if (engine === 'javascript') return javascriptPreview;
+  if (engine === 'javascript') return defaultJavaScriptTryPane && javascriptTryPanePreference !== '0';
   return engine === 'csharp'
     ? tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0')
     : engine === 'python' && defaultPythonTryPane && pythonTryPanePreference !== '0';
@@ -116,7 +116,9 @@ function patternUrl(id, engine) {
   if (pythonTryPanePreference === '1' || pythonTryPanePreference === '0') {
     url.searchParams.set('trypane-python', pythonTryPanePreference);
   }
-  if (javascriptPreview) url.searchParams.set('trypane-js', '1');
+  if (javascriptTryPanePreference === '1' || javascriptTryPanePreference === '0') {
+    url.searchParams.set('trypane-js', javascriptTryPanePreference);
+  }
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
 }
@@ -359,12 +361,16 @@ function showEditor(editing) {
   };
   for (const [id, hidden] of Object.entries(controls)) byId(id).hidden = hidden;
   byId('pcre2-note').hidden = platform.value !== 'pcre2';
-  byId('python-runner-note').hidden = platform.value !== 'python' || !useTryPane('python');
-  const previousPythonRunner = byId('previous-python-runner');
-  const previousPythonUrl = patternUrl(selected?.id, 'python');
-  previousPythonUrl.searchParams.set('trypane-python', '0');
-  previousPythonRunner.href = previousPythonUrl.href;
-  previousPythonRunner.target = editing ? '_blank' : '_self';
+  for (const [engine, flag] of [['python', 'trypane-python'], ['javascript', 'trypane-js']]) {
+    const note = byId(engine + '-runner-note');
+    note.hidden = platform.value !== engine || !useTryPane(engine);
+    if (note.hidden) continue;
+    const previousRunner = byId('previous-' + engine + '-runner');
+    const url = patternUrl(selected?.id, engine);
+    url.searchParams.set(flag, '0');
+    previousRunner.href = url.href;
+    previousRunner.target = editing ? '_blank' : '_self';
+  }
   byId('go-note').hidden = platform.value !== 'go';
   detail.querySelector('.pattern-navigation').hidden = editing;
   newPattern.disabled = editing;
@@ -828,7 +834,7 @@ function loadTryPane() {
   if (tryPaneModule) return tryPaneModule;
   loadingTryPane = true;
   syncTestButton();
-  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-6').then(module => {
+  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-7').then(module => {
     syncTryPane = module.createTryPanePreview({
       pattern: activeExpression,
       input,

@@ -18,13 +18,14 @@ select **Use the previous Python runner** in the pattern detail, or add
 `trypane-python=0` to the Regex URL. This choice carries through navigation and
 copied links and does not affect C#. Older `trypane-python=1` links still work.
 
-### JavaScript Regex preview
+### JavaScript Regex
 
-Add `platform=javascript&trypane-js=1` to the Regex URL to preview TryPane for
-matching, validation (including backups), and saved cases. The preview uses the
-browser's own RegExp engine, bounds large results, and does not execute
-editable JavaScript. Remove `trypane-js=1` to use the existing JavaScript runner.
-The preview flag carries through navigation and copied links.
+CodeFolio uses TryPane for JavaScript Regex matching, validation (including
+backups), and saved cases. It uses the browser's RegExp engine and does not
+execute editable JavaScript. TryPane limits large results. To use the previous
+runner, select **Use the previous JavaScript runner** on the pattern page or add
+`trypane-js=0` to its URL. This choice carries through navigation and copied
+links; older `trypane-js=1` links still work.
 
 ## Build and run
 

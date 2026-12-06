@@ -77,7 +77,7 @@ try {
   await page.getByRole('tab', { name: 'Try It' }).click();
   assert.equal(await input.inputValue(), '3.5');
 
-  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('go');
   assert.equal(await pane.count(), 0);
   assert.equal(await page.locator('#test-button').isVisible(), true);
   assert.equal(new URL(page.url()).searchParams.get('trypane'), packaged ? null : '1');
@@ -92,7 +92,7 @@ try {
   await page.getByLabel('Test text').fill('-42');
   await page.locator('#test-button').click();
   await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
-  await page.getByLabel('Detail platform').selectOption('javascript');
+  await page.getByLabel('Detail platform').selectOption('go');
   await page.getByLabel('Detail platform').selectOption('csharp');
   assert.equal(new URL(page.url()).searchParams.get('trypane'), '0');
   assert(!requests.some(path => path.includes('/trypane/')), 'The explicit fallback requested TryPane');
@@ -131,7 +131,7 @@ try {
   if (packaged) {
     // A direct link to another platform must not load TryPane just to show its runner.
     requests.length = 0;
-    await page.goto(new URL('?pattern=signed-integer&platform=javascript', regex).href);
+    await page.goto(new URL('?pattern=signed-integer&platform=go', regex).href);
     await page.getByLabel('Test text').fill('-42');
     await page.locator('#test-button').click();
     await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
