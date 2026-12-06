@@ -6,7 +6,7 @@ on:
         description: TryPane bundle to test
         required: true
         type: choice
-        default: legacy
+        default: package
         options:
           - legacy
           - package
@@ -35,7 +35,7 @@ jobs:
       !contains(github.event.pull_request.body, '<!-- skip-chromium -->')
     runs-on: ubuntu-latest
     env:
-      CODEFOLIO_TRYPANE_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.trypane_preview == 'package' && 'package' || 'legacy' }}
+      CODEFOLIO_TRYPANE_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.trypane_preview == 'legacy' && 'legacy' || 'package' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5

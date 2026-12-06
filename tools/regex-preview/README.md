@@ -4,7 +4,7 @@ The Regex reference runs C#, JavaScript, Python, PCRE2, and Go in browser worker
 
 Try It defaults to **First match**. Select **Find all** to highlight up to 100 matches in a copy of the input and inspect the numbered and named captures of each match. The preview marks empty matches with `∅`. Partial-character matches reported by an engine appear in the match inspector.
 
-For a TryPane integration preview, open the Regex URL with `?trypane=1`. The C# Try It tab uses TryPane's versioned Regex bundle while CodeFolio continues to own the pattern, test text, examples, and saved cases. Selecting another platform uses CodeFolio's existing runner. Remove the query parameter to return to the normal C# Try It. The site build pins TryPane merge commit `375e1b5d442f1b77726f994df75f8c2315ef2c7f` at `0.1.0-preview.1`; the installer builds it from source and copies the bundle into the site. This preview does not replace the default interface. iPhone Safari acceptance is still pending in TryPane's roadmap.
+For a TryPane integration preview, open the Regex URL with `?trypane=1`. The C# Try It tab uses TryPane's versioned Regex bundle while CodeFolio continues to own the pattern, test text, examples, and saved cases. Selecting another platform uses CodeFolio's existing runner. Remove the query parameter to return to the normal C# Try It. Pages uses the pinned TryPane package (`0.2.0-dev.0`) and its matching C# Regex runtime for this opt-in only. This preview does not replace the default interface.
 
 On a custom pattern, open the **Saved test cases** tab and edit the pattern to add up to 20 named cases with input and an expected match or no-match result. **Run cases** uses the selected engine and works while you edit the pattern. Saving the pattern stores its test cases in this browser and includes them in Regex backups. Ordinary Try It input stays in the current page.
 
@@ -15,7 +15,7 @@ Use Node.js 24, the .NET 10 SDK with its WebAssembly workload, and the Go SDK ve
 ```sh
 dotnet workload install wasm-tools
 preview_dir=$(mktemp -d)
-bash tools/regex-preview/build-preview.sh "$preview_dir"
+CODEFOLIO_TRYPANE_PREVIEW=package bash tools/regex-preview/build-preview.sh "$preview_dir"
 python3 -m http.server 8000 --directory "$preview_dir"
 ```
 
@@ -30,8 +30,9 @@ checks the tarball SHA-256, installs it offline, and serves the separately built
 Regex worker and WebAssembly from the same source commit. No npm publication or
 registry credentials are required. In Actions, run **Regex preview** manually
 and choose `package` to test it and download the
-`codefolio-regex-package-preview` artifact. Automatic pull-request checks,
-the default manual run, and Pages all keep using the existing bundle.
+`codefolio-regex-package-preview` artifact. Automatic pull-request checks and
+Pages also build this variant. Choose `legacy` for a comparison build using the
+previous TryPane bundle; either variant leaves the unflagged Regex runner alone.
 
 ## Publish
 
