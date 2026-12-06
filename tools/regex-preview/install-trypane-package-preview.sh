@@ -2,7 +2,7 @@
 set -euo pipefail
 
 site_regex_dir=${1:?Pass the staged CodeFolio Regex directory}
-trypane_commit=e173e8e4dbb9f437169a95adf555fb38ae5b6108
+trypane_commit=98364c99672bbce79f064300f9b4b1f4242bd971
 trypane_version=0.2.0-dev.0
 trypane_sha256=842c2190f921e9d5eb68419fa209a05ed5e0915f603d73884cda6dc03559fe7e
 scratch=$(mktemp -d)
@@ -90,11 +90,18 @@ cp "$source_dir/runtime/date-time/"{date-worker.mjs,javascript.mjs,operation.py}
 bash "$source_dir/runtime/date-time/go/build.sh" "$site_regex_dir/$date_path/go"
 test -s "$site_regex_dir/$date_path/go/date.wasm"
 
+# Stage XPath workers and the native browser XPath module from TryPane.
+xpath_path="trypane/xpath-$trypane_commit"
+lxml_wheel=lxml-6.1.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl
+test -s "$site_regex_dir/../xpath/_python/$lxml_wheel"
+mkdir -p "$site_regex_dir/$xpath_path"
+cp "$source_dir/runtime/xpath/"{xpath-worker.mjs,browser.mjs,protocol.mjs,operation.py} "$site_regex_dir/$xpath_path/"
+
 # Rewrite only the staged files; no worker operations are implemented by the host.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" "$encoding_path" "$csv_path" "$date_path" <<'JS'
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" "$javascript_path" "$pcre2_path" "$go_path" "$encoding_path" "$csv_path" "$date_path" "$xpath_path" "$lxml_wheel" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath, encodingPath, csvPath, datePath] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath, javascriptPath, pcre2Path, goPath, encodingPath, csvPath, datePath, xpathPath, lxmlWheel] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -172,4 +179,16 @@ replaceEntry(dateHost, '../regex/trypane/date-preview/date-worker.mjs', '../rege
 replaceEntry('../date-time/app.mjs', 'const defaultTryPaneDate = false;', 'const defaultTryPaneDate = true;');
 replaceEntry('../date-time/app.mjs', './trypane-date.mjs?v=date-stage-1', './trypane-date.mjs?v=' + dateTag);
 replaceEntry('../date-time/index.html', './app.mjs?v=date-stage-1', './app.mjs?v=' + dateTag);
+const xpathTag = 'trypane-xpath-' + sourceCommit.slice(0, 12) + '-1';
+replaceEntry(xpathPath + '/xpath-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
+replaceEntry(xpathPath + '/xpath-worker.mjs', './_python/' + lxmlWheel, '../../../xpath/_python/' + lxmlWheel);
+replaceEntry(xpathPath + '/xpath-worker.mjs', './csharp/_framework/dotnet.js',
+  '../runtime-' + sourceCommit + '/runtime/wwwroot/_framework/dotnet.js');
+const xpathHost = '../xpath/trypane-xpath.mjs';
+replaceEntry(xpathHost, '../regex/trypane/npm-preview/dist/src/index.js', '../regex/' + modulePath + '/dist/src/index.js');
+replaceEntry(xpathHost, '../regex/trypane/xpath-preview/xpath-worker.mjs', '../regex/' + xpathPath + '/xpath-worker.mjs');
+replaceEntry(xpathHost, '../regex/trypane/xpath-preview/browser.mjs', '../regex/' + xpathPath + '/browser.mjs');
+replaceEntry('../xpath/app.mjs', 'const defaultTryPaneXPath = false;', 'const defaultTryPaneXPath = true;');
+replaceEntry('../xpath/app.mjs', './trypane-xpath.mjs?v=xpath-stage-1', './trypane-xpath.mjs?v=' + xpathTag);
+replaceEntry('../xpath/index.html', './app.mjs?v=xpath-stage-1', './app.mjs?v=' + xpathTag);
 JS

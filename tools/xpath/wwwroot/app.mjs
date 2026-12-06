@@ -16,6 +16,11 @@ const code = byId('xpath-code');
 const copyStatus = byId('xpath-copy-status');
 const worker = new URL('./xpath-worker.mjs?v=xpath-1', import.meta.url);
 const runners = { csharp: createRunner('csharp', worker), python: createRunner('python', worker) };
+const defaultTryPaneXPath = false;
+const useTryPane = defaultTryPaneXPath && new URL(location.href).searchParams.get('trypane-xpath') !== '0';
+const previous = byId('previous-xpath-runner');
+let packaged;
+let activeRun;
 let recipe;
 let version = 0;
 
@@ -24,6 +29,8 @@ for (const entry of recipes) examples.add(new Option(entry.title, entry.id));
 
 function clearResult() {
   version++;
+  activeRun?.abort();
+  activeRun = undefined;
   status.textContent = '';
   output.hidden = true;
   run.disabled = false;
@@ -34,11 +41,19 @@ function renderUsage() {
   copyStatus.textContent = '';
 }
 
+function updatePreviousUrl() {
+  if (!useTryPane) return;
+  const url = new URL(location.href);
+  url.searchParams.set('trypane-xpath', '0');
+  previous.href = url.href;
+}
+
 function saveLocation() {
   const url = new URL(location.href);
   url.searchParams.set('recipe', recipe.id);
   url.searchParams.set('platform', platform.value);
   history.replaceState(null, '', url);
+  updatePreviousUrl();
 }
 
 function loadExample(entry) {
@@ -58,6 +73,7 @@ function readLocation() {
   const engine = params.get('platform');
   platform.value = Object.hasOwn(platforms, engine) ? engine : 'csharp';
   loadExample(recipes.find(entry => entry.id === params.get('recipe')) ?? recipes[0]);
+  updatePreviousUrl();
 }
 
 platform.addEventListener('change', () => {
@@ -91,9 +107,20 @@ function showResult(result) {
   }
   const labels = {
     timeout: 'The XPath evaluation timed out.',
+    limit: 'The XPath result is too large. Try a narrower query.',
     'load-error': 'The runner could not load. Try again.',
   };
   status.textContent = result.message ?? labels[result.status] ?? 'The runner could not complete the XPath expression.';
+}
+
+async function evaluate(engine, input, signal) {
+  if (useTryPane) {
+    packaged ??= import('./trypane-xpath.mjs?v=xpath-stage-1').catch(() => null);
+    const module = await packaged;
+    if (signal.aborted) return { status: 'canceled' };
+    if (module) return module.runXPath(engine, input, signal);
+  }
+  return engine === 'javascript' ? evaluateBrowserXPath(input) : runners[engine]('xpath', JSON.stringify(input));
 }
 
 byId('xpath-try-it').addEventListener('submit', async event => {
@@ -111,8 +138,12 @@ byId('xpath-try-it').addEventListener('submit', async event => {
   const engine = platform.value;
   run.disabled = true;
   status.textContent = 'Running ' + platforms[engine] + '…';
-  const result = engine === 'javascript' ? evaluateBrowserXPath(input) : await runners[engine]('xpath', JSON.stringify(input));
+  const controller = activeRun = new AbortController();
+  let result;
+  try { result = await evaluate(engine, input, controller.signal); }
+  catch { result = { status: 'error' }; }
   if (current !== version) return;
+  activeRun = undefined;
   run.disabled = false;
   showResult(result);
 });
@@ -131,4 +162,5 @@ byId('xpath-copy').addEventListener('click', async () => {
   }
 });
 
+if (useTryPane) byId('xpath-runner-note').hidden = false;
 readLocation();

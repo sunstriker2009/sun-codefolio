@@ -4,6 +4,7 @@ This summarizes shipped behavior. See the [roadmap](docs/ROADMAP.md) for propose
 
 ## December 2026
 
+- **XPath:** TryPane now evaluates XML queries by default in C#, browser JavaScript, and Python. Namespace bindings, node and scalar output, and DOCTYPE rejection are preserved. The topic links to the previous runner (`trypane-xpath=0`).
 - **Date & Time:** TryPane now formats UTC dates, parses explicit dates, and converts UTC to Toronto time in C#, JavaScript, Python, and Go. The topic links to the previous runner (`trypane-date=0`).
 - **CSV:** TryPane now parses quoted commas, escaped quotes, and multiline fields in C#, JavaScript, Python, and Go. The topic links to the previous runner (`trypane-csv=0`).
 - **Encoding & Escaping:** URL component escaping, UTF-8 Base64 round trips, and JSON string escaping use TryPane by default in C#, JavaScript, Python, and Go. The topic links to the previous runner (`trypane-encoding=0`).
