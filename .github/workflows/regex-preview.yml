@@ -25,6 +25,8 @@ jobs:
       github.event.pull_request.user.login != github.repository_owner ||
       !contains(github.event.pull_request.body, '<!-- skip-chromium -->')
     runs-on: ubuntu-latest
+    env:
+      CODEFOLIO_TRYPANE_PREVIEW: package
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5
@@ -63,6 +65,6 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/topics/browser.mjs http://127.0.0.1:8000/sun-codefolio/
       - uses: actions/upload-artifact@v4
         with:
-          name: codefolio-regex-preview
+          name: codefolio-regex-package-preview
           path: ${{ runner.temp }}/codefolio-regex-preview/
           if-no-files-found: error

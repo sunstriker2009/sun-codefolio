@@ -21,6 +21,16 @@ python3 -m http.server 8000 --directory "$preview_dir"
 
 Open [the Topics index](http://localhost:8000/sun-codefolio/) to browse [Regex](http://localhost:8000/sun-codefolio/regex/), [Date & Time](http://localhost:8000/sun-codefolio/date-time/), [Encoding & Escaping](http://localhost:8000/sun-codefolio/encoding/), [XPath](http://localhost:8000/sun-codefolio/xpath/), and [CSV](http://localhost:8000/sun-codefolio/csv/). The [preview workflow](../../.github/workflows/regex-preview.yml) tests and uploads the same site build. The topics share the .NET, Python, and Go packages. The Date & Time worker reads Toronto time-zone data from the pinned Go SDK’s zone database. Python XPath loads a checksum-pinned lxml wheel only when requested.
 
+### Packaged TryPane preview
+
+For the packaged C# Regex preview, build into a fresh directory with
+`CODEFOLIO_TRYPANE_PREVIEW=package bash tools/regex-preview/build-preview.sh "$preview_dir"`, then open
+`/sun-codefolio/regex/?trypane=1`. The build packs TryPane from a pinned commit,
+checks the tarball SHA-256, installs it offline, and serves the separately built
+Regex worker and WebAssembly from the same source commit. No npm publication or
+registry credentials are required. The Regex preview workflow tests and uploads
+this variant; the regular build and Pages still use the existing bundle.
+
 ## Publish
 
 The [Pages workflow](../../.github/workflows/publish-pages.yml) publishes the Topics index and all five topic pages. It runs on changes to site files when the repository’s Pages source is set to **GitHub Actions**.
