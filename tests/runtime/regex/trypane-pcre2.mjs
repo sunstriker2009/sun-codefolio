@@ -19,20 +19,11 @@ try {
   const errors = [], requests = [];
   page.on('request', request => requests.push(new URL(request.url())));
   page.on('pageerror', error => errors.push(error.message));
-  const url = new URL('regex/?pattern=signed-integer&platform=pcre2', process.argv[2]);
+  const url = new URL('regex/?pattern=signed-integer&platform=pcre2&trypane-go=0', process.argv[2]);
   const input = page.getByLabel('Test text');
   const pane = page.locator('#trypane-preview-root .try-pane');
   const pcre2Worker = path => /\/trypane\/pcre2-[a-f0-9]{40}\/regex-worker\.mjs$/.test(path);
 
-  await page.goto(url.href);
-  await input.fill('-42');
-  await page.locator('#test-button').click();
-  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
-  assert(requests.some(({ pathname, searchParams }) => pathname.endsWith("/regex-worker.mjs") && searchParams.get('platform') === 'pcre2'));
-  assert(!requests.some(({ pathname }) => pathname.includes('/trypane/') || pathname.endsWith('/trypane-host.mjs')));
-
-  requests.length = 0;
-  url.searchParams.set('trypane-pcre2', '1');
   await page.goto(url.href);
   await pane.waitFor();
   assert(!requests.some(({ pathname }) => pcre2Worker(pathname) || pathname.includes('/_pcre2/')), 'PCRE2 loaded before Run');
@@ -99,9 +90,28 @@ try {
   await page.getByLabel('Detail platform').selectOption('pcre2');
   await pane.waitFor();
   await page.getByRole('button', { name: 'Copy link', exact: true }).click();
-  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-pcre2'), '1');
+  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-pcre2'), null);
+  const previous = page.getByRole('link', { name: 'Use the previous PCRE2 runner' });
+  await page.locator('#pcre2-runner-note').getByText(/128 capture groups/).waitFor();
+  requests.length = 0;
+  await previous.click();
+  assert.equal(new URL(page.url()).searchParams.get('trypane-pcre2'), '0');
+  await input.fill('-42');
+  await page.locator('#test-button').click();
+  await page.locator('#test-status').getByText('Match.', { exact: true }).waitFor();
+  assert(requests.some(({ pathname, searchParams }) => pathname.endsWith("/regex-worker.mjs") && searchParams.get('platform') === 'pcre2'));
+  assert(!requests.some(({ pathname }) => pathname.includes('/trypane/') || pathname.endsWith('/trypane-host.mjs')));
+
+  await page.getByLabel('Detail platform').selectOption('go');
+  await page.getByLabel('Detail platform').selectOption('pcre2');
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  assert.equal(new URL(await page.evaluate(() => window.copiedLink)).searchParams.get('trypane-pcre2'), '0');
+
+  url.searchParams.set('trypane-pcre2', '1');
+  await page.goto(url.href);
+  await pane.waitFor();
   assert.deepEqual(errors, []);
-  console.log('PCRE2 Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; opt-in and result limit verified.');
+  console.log('PCRE2 Regex parity: ' + checks.length + ' checks across ' + catalog.length + ' catalog patterns and edge cases; default, limits, and fallback verified.');
 } finally {
   await browser.close();
 }

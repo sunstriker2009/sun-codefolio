@@ -79,6 +79,8 @@ jobs:
             NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/regex/trypane-javascript.mjs http://127.0.0.1:8000/sun-codefolio/
             CODEFOLIO_TEST_TRYPANE_ENGINE=pcre2 NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/regex/trypane-catalog.mjs http://127.0.0.1:8000/sun-codefolio/
             NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/regex/trypane-pcre2.mjs http://127.0.0.1:8000/sun-codefolio/
+            CODEFOLIO_TEST_TRYPANE_ENGINE=go NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/regex/trypane-catalog.mjs http://127.0.0.1:8000/sun-codefolio/
+            NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/regex/trypane-go.mjs http://127.0.0.1:8000/sun-codefolio/
           fi
           NODE_PATH="$RUNNER_TEMP/regex-tests/node_modules" node tests/runtime/topics/browser.mjs http://127.0.0.1:8000/sun-codefolio/
       - uses: actions/upload-artifact@v4
