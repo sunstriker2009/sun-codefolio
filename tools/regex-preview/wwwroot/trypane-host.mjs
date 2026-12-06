@@ -1,7 +1,52 @@
 import { mountTryPane } from './trypane/trypane-regex-0.1.0-preview.1/src/pane.js';
+import { RunController } from './trypane/trypane-regex-0.1.0-preview.1/src/runner.js';
 import { RegexAdapter } from './trypane/trypane-regex-0.1.0-preview.1/src/adapters/regex.js';
 
 const workerUrl = new URL('./trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs', import.meta.url);
+
+// The comparison build uses the old worker, which does not support validation.
+const packagedRegex = false;
+
+function invalidRegexMessage(message) {
+  return message.startsWith('MakeException,')
+    ? 'Invalid C# pattern. Check the expression and try again.'
+    : 'Invalid C# pattern. ' + message;
+}
+
+export function createTryPaneRegexRunner() {
+  if (!packagedRegex) return undefined;
+  let pending;
+  const controller = new RunController(new RegexAdapter(workerUrl), state => {
+    if (!pending || state.status === 'idle' || state.status === 'loading') return;
+    if (state.status === 'running') {
+      pending.running = true;
+      return;
+    }
+    const { resolve, signal, running } = pending;
+    pending = undefined;
+    signal?.removeEventListener('abort', cancel);
+    if (state.status === 'succeeded') {
+      const result = state.result;
+      resolve(result.status === 'invalid' ? { ...result, message: invalidRegexMessage(result.message) } : result);
+    } else if (state.status === 'cancelled') {
+      resolve({ status: 'canceled' });
+    } else {
+      resolve({ status: running ? 'error' : 'load-error' });
+    }
+  });
+  function cancel() { controller.cancel(); }
+
+  return (pattern, text, operation, signal) => {
+    if (signal?.aborted) return Promise.resolve({ status: 'canceled' });
+    cancel();
+    return new Promise(resolve => {
+      pending = { resolve, signal, running: false };
+      signal?.addEventListener('abort', cancel, { once: true });
+      const mode = operation === 'validate' ? 'validate' : operation === 'match-all' ? 'all' : 'first';
+      void controller.start(() => ({ pattern, text, mode }));
+    });
+  };
+}
 
 export function createTryPanePreview({ pattern, input, mode, platform, busy, root, runButton, outcome }) {
   let unmount;
@@ -66,12 +111,7 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, roo
         inspect();
       },
       describeResult(result) {
-        if (result.status === 'invalid') {
-          // Browser .NET may return a resource key rather than a readable message.
-          return result.message.startsWith('MakeException,')
-            ? 'Invalid C# pattern. Check the expression and try again.'
-            : 'Invalid C# pattern. ' + result.message;
-        }
+        if (result.status === 'invalid') return invalidRegexMessage(result.message);
         if (result.status === 'no-match') return 'No match.';
         if (result.status === 'timeout') return 'The match timed out. Try shorter text.';
         if (result.status === 'error') return 'The Regex runner could not complete the test.';

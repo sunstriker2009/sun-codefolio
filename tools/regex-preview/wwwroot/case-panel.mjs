@@ -29,6 +29,7 @@ export function createCasePanel({ expression, engine, run, onStart, onBusyChange
   let locked = false;
   let busy = false;
   let version = 0;
+  let activeRun;
   let rows = [];
 
   function updateControls() {
@@ -43,6 +44,8 @@ export function createCasePanel({ expression, engine, run, onStart, onBusyChange
 
   function invalidate() {
     version++;
+    activeRun?.abort();
+    activeRun = undefined;
     busy = false;
     status.textContent = '';
     for (const row of rows) row.result.textContent = '';
@@ -141,6 +144,8 @@ export function createCasePanel({ expression, engine, run, onStart, onBusyChange
     }
     invalidate();
     const runVersion = version;
+    const controller = new AbortController();
+    activeRun = controller;
     const pattern = expression();
     const platform = engine();
     const isCurrent = () => runVersion === version;
@@ -149,13 +154,14 @@ export function createCasePanel({ expression, engine, run, onStart, onBusyChange
     updateControls();
     onStart();
     status.textContent = 'Running ' + tests.length + ' test cases…';
-    await evaluateTestCases(tests, text => run(platform, pattern, text), isCurrent, (index, outcome, result) => {
+    await evaluateTestCases(tests, text => run(platform, pattern, text, controller.signal), isCurrent, (index, outcome, result) => {
       counts[outcome]++;
       const label = { pass: 'Passed', fail: 'Failed', error: 'Error' }[outcome];
       const actual = result.status === 'invalid' ? result.message : expectations[result.status] ?? messages[result.status];
       rows[index].result.textContent = ' · ' + label + (actual ? ' · ' + actual : '');
     });
     if (!isCurrent()) return;
+    activeRun = undefined;
     busy = false;
     const skipped = tests.length - counts.pass - counts.fail - counts.error;
     status.textContent = counts.pass + ' passed, ' + counts.fail + ' failed, ' + counts.error + ' errors.'

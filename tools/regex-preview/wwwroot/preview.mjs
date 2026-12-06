@@ -3,7 +3,7 @@ import { patterns, platforms } from './patterns.mjs?v=tag-management-1';
 import { recipeUsage } from './recipe-usage.mjs?v=regex-recipes-1';
 import { createRunner } from './runner.mjs?v=xpath-1';
 import { exportRegexBackup, loadPersonalData, mergeRegexBackup, readRegexBackup, savePersonalData } from './personal.mjs?v=regex-cases-1';
-import { createCasePanel } from './case-panel.mjs?v=detail-tabs-1';
+import { createCasePanel } from './case-panel.mjs?v=detail-tabs-2';
 import { readTestCases } from './test-cases.mjs?v=regex-cases-1';
 
 const byId = id => document.getElementById(id);
@@ -41,13 +41,14 @@ const matchPicker = byId('match-picker');
 const matchResult = byId('match-result');
 const tryPanePreview = new URLSearchParams(location.search).get('trypane') === '1';
 let syncTryPane;
+let tryPaneRunner;
 const backupFile = byId('backup-file');
 const backupStatus = byId('backup-status');
 const runners = Object.fromEntries(Object.keys(platforms).map(key => [key, createRunner(key)]));
 const casePanel = createCasePanel({
   expression: activeExpression,
   engine: () => platform.value,
-  run: (engine, pattern, text) => runners[engine](pattern, text),
+  run: (engine, pattern, text, signal) => runRegex(engine, pattern, text, 'match', signal),
   onStart: clearTest,
   onBusyChange: syncTestButton,
 });
@@ -501,11 +502,20 @@ function setValidating(value) {
   clearTest();
 }
 
+async function runRegex(engine, pattern, text, mode, signal) {
+  if (tryPanePreview && engine === 'csharp') {
+    const runner = await tryPaneRunner;
+    if (signal?.aborted) return { status: 'canceled' };
+    if (runner) return runner(pattern, text, mode, signal);
+  }
+  return runners[engine](pattern, text, mode);
+}
+
 async function validateExpressions(expressions) {
   for (const [engine, label] of Object.entries(platforms)) {
     const expression = expressions[engine];
     if (!expression) continue;
-    const result = await runners[engine](expression, '', 'validate');
+    const result = await runRegex(engine, expression, '', 'validate');
     if (result.status === 'valid') continue;
     return {
       engine,
@@ -784,7 +794,7 @@ byId('share-backup').addEventListener('click', async () => {
 updateTagOptions();
 readLocation();
 if (tryPanePreview) {
-  import('./trypane-host.mjs?v=trypane-preview-1').then(({ createTryPanePreview }) => {
+  tryPaneRunner = import('./trypane-host.mjs?v=trypane-preview-2').then(({ createTryPanePreview, createTryPaneRegexRunner }) => {
     syncTryPane = createTryPanePreview({
       pattern: activeExpression,
       input,
@@ -796,6 +806,7 @@ if (tryPanePreview) {
       outcome: byId('test-outcome'),
     });
     syncTryPane();
+    return createTryPaneRegexRunner();
   }).catch(() => {
     testStatus.textContent = 'TryPane preview could not load. CodeFolio Try It is available.';
   });
