@@ -42,10 +42,13 @@ const matchResult = byId('match-result');
 // The packaged site build enables this; the manual legacy build does not.
 const defaultTryPane = false;
 const defaultPythonTryPane = false;
+const packagedJavaScriptPreview = false;
 const regexPreferences = new URLSearchParams(location.search);
 const tryPanePreference = regexPreferences.get('trypane');
 const pythonTryPanePreference = regexPreferences.get('trypane-python');
+const javascriptPreview = packagedJavaScriptPreview && regexPreferences.get('trypane-js') === '1';
 function useTryPane(engine) {
+  if (engine === 'javascript') return javascriptPreview;
   return engine === 'csharp'
     ? tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0')
     : engine === 'python' && defaultPythonTryPane && pythonTryPanePreference !== '0';
@@ -113,6 +116,7 @@ function patternUrl(id, engine) {
   if (pythonTryPanePreference === '1' || pythonTryPanePreference === '0') {
     url.searchParams.set('trypane-python', pythonTryPanePreference);
   }
+  if (javascriptPreview) url.searchParams.set('trypane-js', '1');
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
 }
@@ -824,7 +828,7 @@ function loadTryPane() {
   if (tryPaneModule) return tryPaneModule;
   loadingTryPane = true;
   syncTestButton();
-  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-5').then(module => {
+  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-6').then(module => {
     syncTryPane = module.createTryPanePreview({
       pattern: activeExpression,
       input,

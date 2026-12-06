@@ -3,6 +3,7 @@ import { RunController } from './trypane/trypane-regex-0.1.0-preview.1/src/runne
 import { RegexAdapter } from './trypane/trypane-regex-0.1.0-preview.1/src/adapters/regex.js';
 
 const workers = {
+  javascript: new URL('./trypane/javascript-preview/regex-worker.mjs', import.meta.url),
   csharp: new URL('./trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs', import.meta.url),
   python: new URL('./trypane/python-preview/regex-worker.mjs', import.meta.url),
 };
@@ -11,6 +12,7 @@ const workers = {
 const packagedRegex = false;
 
 function invalidRegexMessage(engine, message) {
+  if (engine === 'javascript') return 'Invalid JavaScript pattern. ' + message;
   if (engine === 'python') return 'Invalid Python pattern. ' + message;
   return message.startsWith('MakeException,')
     ? 'Invalid C# pattern. Check the expression and try again.'
@@ -77,7 +79,7 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, ena
       readInput() {
         if (busy()) throw new Error('Finish editing or running saved cases first.');
         const expression = pattern();
-        if (!expression) throw new Error('Enter a ' + (engine === 'python' ? 'Python' : 'C#') + ' pattern first.');
+        if (!expression) throw new Error('Enter a ' + ({ python: 'Python', csharp: 'C#', javascript: 'JavaScript' }[engine]) + ' pattern first.');
         submittedText = input.value;
         return { pattern: expression, text: submittedText, mode: mode.value === 'match-all' ? 'all' : 'first' };
       },
@@ -122,6 +124,7 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, ena
         if (result.status === 'invalid') return invalidRegexMessage(engine, result.message);
         if (result.status === 'no-match') return 'No match.';
         if (result.status === 'timeout') return 'The match timed out. Try shorter text.';
+        if (result.status === 'limit') return 'The match reached a runner limit. Try a simpler pattern or shorter text.';
         if (result.status === 'error') return 'The Regex runner could not complete the test.';
         const count = result.matches.length;
         return mode.value === 'match' ? 'Match.' : result.truncated
