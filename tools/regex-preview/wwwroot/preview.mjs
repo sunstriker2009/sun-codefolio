@@ -41,10 +41,18 @@ const matchPicker = byId('match-picker');
 const matchResult = byId('match-result');
 // The packaged site build enables this; the manual legacy build does not.
 const defaultTryPane = false;
-const tryPanePreference = new URLSearchParams(location.search).get('trypane');
-const useTryPane = tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0');
+const packagedPythonPreview = false;
+const regexPreferences = new URLSearchParams(location.search);
+const tryPanePreference = regexPreferences.get('trypane');
+const pythonPreview = packagedPythonPreview && regexPreferences.get('trypane-python') === '1';
+function useTryPane(engine) {
+  return engine === 'csharp'
+    ? tryPanePreference === '1' || (defaultTryPane && tryPanePreference !== '0')
+    : engine === 'python' && pythonPreview;
+}
 let syncTryPane;
-let tryPaneRunner;
+let tryPaneModule;
+const tryPaneRunners = new Map();
 let loadingTryPane = false;
 const backupFile = byId('backup-file');
 const backupStatus = byId('backup-status');
@@ -102,6 +110,7 @@ function patternUrl(id, engine) {
   const url = new URL('./', location.href);
   if (tryPanePreference === '1' || tryPanePreference === '0') url.searchParams.set('trypane', tryPanePreference);
   if (id) url.searchParams.set('pattern', id);
+  if (pythonPreview) url.searchParams.set('trypane-python', '1');
   if (engine !== 'csharp') url.searchParams.set('platform', engine);
   return url;
 }
@@ -270,7 +279,7 @@ function activeExpression() {
 }
 
 function syncTestButton() {
-  testButton.disabled = validating || casePanel.busy || !activeExpression() || (loadingTryPane && platform.value === 'csharp');
+  testButton.disabled = validating || casePanel.busy || !activeExpression() || (loadingTryPane && useTryPane(platform.value));
 }
 
 function clearTest() {
@@ -506,9 +515,13 @@ function setValidating(value) {
 }
 
 async function runRegex(engine, pattern, text, mode, signal) {
-  if (useTryPane && engine === 'csharp') {
-    const runner = await loadTryPane();
+  if (useTryPane(engine)) {
+    const module = await loadTryPane();
     if (signal?.aborted) return { status: 'canceled' };
+    if (module && !tryPaneRunners.has(engine)) {
+      tryPaneRunners.set(engine, module.createTryPaneRegexRunner(engine));
+    }
+    const runner = tryPaneRunners.get(engine);
     if (runner) return runner(pattern, text, mode, signal);
   }
   return runners[engine](pattern, text, mode);
@@ -695,7 +708,7 @@ function showMatches(result, text) {
 
 byId('try-it').addEventListener('submit', async event => {
   event.preventDefault();
-  if ((loadingTryPane || syncTryPane) && platform.value === 'csharp') return;
+  if ((loadingTryPane || syncTryPane) && useTryPane(platform.value)) return;
   if (casePanel.busy) return;
   clearTest();
   const expression = activeExpression();
@@ -795,38 +808,38 @@ byId('share-backup').addEventListener('click', async () => {
 });
 
 function syncRegexPane() {
-  if (!useTryPane) return;
   if (syncTryPane) syncTryPane();
-  else if (platform.value === 'csharp') void loadTryPane();
+  else if (useTryPane(platform.value)) void loadTryPane();
 }
 
 function loadTryPane() {
-  if (tryPaneRunner) return tryPaneRunner;
+  if (tryPaneModule) return tryPaneModule;
   loadingTryPane = true;
   syncTestButton();
-  tryPaneRunner = import('./trypane-host.mjs?v=trypane-preview-3').then(({ createTryPanePreview, createTryPaneRegexRunner }) => {
-    syncTryPane = createTryPanePreview({
+  tryPaneModule = import('./trypane-host.mjs?v=trypane-preview-4').then(module => {
+    syncTryPane = module.createTryPanePreview({
       pattern: activeExpression,
       input,
       mode: matchMode,
       platform,
+      enabled: useTryPane,
       busy: () => validating || casePanel.busy,
       root: byId('trypane-preview-root'),
       runButton: testButton,
       outcome: byId('test-outcome'),
     });
     syncTryPane();
-    return createTryPaneRegexRunner();
+    return module;
   }).catch(() => {
-    if (platform.value === 'csharp') {
-      testStatus.textContent = 'TryPane could not load. The previous C# runner is available.';
+    if (useTryPane(platform.value)) {
+      testStatus.textContent = 'TryPane could not load. The previous runner is available.';
     }
     return undefined;
   }).finally(() => {
     loadingTryPane = false;
     syncTestButton();
   });
-  return tryPaneRunner;
+  return tryPaneModule;
 }
 
 updateTagOptions();

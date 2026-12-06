@@ -42,11 +42,21 @@ tar -xzf "$source_dir/dist/package/$runtime_bundle.tar.gz" \
 test -s "$site_regex_dir/$runtime_path/runtime/wwwroot/_framework/dotnet.js"
 test -s "$site_regex_dir/$runtime_path/runtime/wwwroot/regex-worker.mjs"
 
-# Rewrite only the disposable preview's host module. The source and Pages build stay intact.
-node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" <<'JS'
+# Stage the pinned operation alongside the verified, shared Pyodide assets.
+python_path="trypane/python-$trypane_commit"
+python_source="$source_dir/prototype/browser-python"
+mkdir -p "$site_regex_dir/$python_path"
+test -s "$site_regex_dir/_python/314.0.8/pyodide.mjs"
+test -s "$site_regex_dir/_python/314.0.8/pyodide.asm.wasm"
+cp "$python_source"/{regex-worker.mjs,regex.py} "$site_regex_dir/$python_path/"
+printf '{"pyodide":"314.0.8","cpython":"3.14.2","sourceCommit":"%s"}\n' "$trypane_commit" \
+  > "$site_regex_dir/$python_path/VERSIONS.json"
+
+# Rewrite only the staged files; no worker operations are implemented by the host.
+node --input-type=module - "$host" "$package_dir" "$module_path" "$runtime_path" "$trypane_commit" "$trypane_version" "$python_path" <<'JS'
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-const [host, packageDir, modulePath, runtimePath, sourceCommit, version] = process.argv.slice(2);
+const [host, packageDir, modulePath, runtimePath, sourceCommit, version, pythonPath] = process.argv.slice(2);
 const installed = JSON.parse(readFileSync(join(packageDir, 'package.json')));
 const runtime = JSON.parse(readFileSync(join(dirname(host), runtimePath, 'manifest.json')));
 if (runtime.name !== installed.name || runtime.version !== version || runtime.sourceCommit !== sourceCommit) {
@@ -69,19 +79,22 @@ for (const [subpath, oldPath] of [['./pane', 'src/pane.js'], ['./core', 'src/run
 }
 replace(existing + 'runtime/wwwroot/regex-worker.mjs', './' + runtimePath + '/runtime/wwwroot/regex-worker.mjs');
 replace('const packagedRegex = false;', 'const packagedRegex = true;');
+replace('./trypane/python-preview/regex-worker.mjs', './' + pythonPath + '/regex-worker.mjs');
 if (code.includes(existing)) throw new Error('Unexpected dependency on the legacy preview bundle.');
 writeFileSync(host, code);
 
 // Bump the staged entry points together so a previously cached host does not
 // keep pointing at the old bundle after switching the opt-in preview.
-const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-default1';
+const versionTag = 'trypane-package-' + sourceCommit.slice(0, 12) + '-python1';
 function replaceEntry(file, from, to) {
   const path = join(dirname(host), file);
   const content = readFileSync(path, 'utf8');
   if (content.split(from).length !== 2) throw new Error('Expected exactly one preview entry: ' + from);
   writeFileSync(path, content.replace(from, to));
 }
-replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-3', './trypane-host.mjs?v=' + versionTag);
-replaceEntry('index.html', './preview.mjs?v=trypane-preview-3', './preview.mjs?v=' + versionTag);
+replaceEntry('preview.mjs', './trypane-host.mjs?v=trypane-preview-4', './trypane-host.mjs?v=' + versionTag);
+replaceEntry('index.html', './preview.mjs?v=trypane-preview-4', './preview.mjs?v=' + versionTag);
 replaceEntry('preview.mjs', 'const defaultTryPane = false;', 'const defaultTryPane = true;');
+replaceEntry('preview.mjs', 'const packagedPythonPreview = false;', 'const packagedPythonPreview = true;');
+replaceEntry(pythonPath + '/regex-worker.mjs', './_python/314.0.8/', '../../_python/314.0.8/');
 JS

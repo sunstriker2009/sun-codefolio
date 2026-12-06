@@ -2,21 +2,25 @@ import { mountTryPane } from './trypane/trypane-regex-0.1.0-preview.1/src/pane.j
 import { RunController } from './trypane/trypane-regex-0.1.0-preview.1/src/runner.js';
 import { RegexAdapter } from './trypane/trypane-regex-0.1.0-preview.1/src/adapters/regex.js';
 
-const workerUrl = new URL('./trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs', import.meta.url);
+const workers = {
+  csharp: new URL('./trypane/trypane-regex-0.1.0-preview.1/runtime/wwwroot/regex-worker.mjs', import.meta.url),
+  python: new URL('./trypane/python-preview/regex-worker.mjs', import.meta.url),
+};
 
 // The comparison build uses the old worker, which does not support validation.
 const packagedRegex = false;
 
-function invalidRegexMessage(message) {
+function invalidRegexMessage(engine, message) {
+  if (engine === 'python') return 'Invalid Python pattern. ' + message;
   return message.startsWith('MakeException,')
     ? 'Invalid C# pattern. Check the expression and try again.'
     : 'Invalid C# pattern. ' + message;
 }
 
-export function createTryPaneRegexRunner() {
-  if (!packagedRegex) return undefined;
+export function createTryPaneRegexRunner(engine = 'csharp') {
+  if (!packagedRegex || !Object.hasOwn(workers, engine)) return undefined;
   let pending;
-  const controller = new RunController(new RegexAdapter(workerUrl), state => {
+  const controller = new RunController(new RegexAdapter(workers[engine]), state => {
     if (!pending || state.status === 'idle' || state.status === 'loading') return;
     if (state.status === 'running') {
       pending.running = true;
@@ -27,7 +31,7 @@ export function createTryPaneRegexRunner() {
     signal?.removeEventListener('abort', cancel);
     if (state.status === 'succeeded') {
       const result = state.result;
-      resolve(result.status === 'invalid' ? { ...result, message: invalidRegexMessage(result.message) } : result);
+      resolve(result.status === 'invalid' ? { ...result, message: invalidRegexMessage(engine, result.message) } : result);
     } else if (state.status === 'cancelled') {
       resolve({ status: 'canceled' });
     } else {
@@ -48,11 +52,13 @@ export function createTryPaneRegexRunner() {
   };
 }
 
-export function createTryPanePreview({ pattern, input, mode, platform, busy, root, runButton, outcome }) {
+export function createTryPanePreview({ pattern, input, mode, platform, busy, enabled = engine => engine === 'csharp', root, runButton, outcome }) {
   let unmount;
+  let mountedEngine;
   let submittedText = '';
   function sync() {
-    if (platform.value !== 'csharp') {
+    const engine = platform.value;
+    if (!enabled(engine) || !Object.hasOwn(workers, engine)) {
       unmount?.();
       unmount = undefined;
       root.hidden = true;
@@ -60,16 +66,18 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, roo
       outcome.hidden = false;
       return;
     }
-    if (unmount) return;
+    if (unmount && mountedEngine === engine) return;
+    unmount?.();
+    mountedEngine = engine;
     runButton.hidden = true;
     outcome.hidden = true;
     root.hidden = false;
     unmount = mountTryPane(root, {
-      adapter: new RegexAdapter(workerUrl),
+      adapter: new RegexAdapter(workers[engine]),
       readInput() {
         if (busy()) throw new Error('Finish editing or running saved cases first.');
         const expression = pattern();
-        if (!expression) throw new Error('Enter a C# pattern first.');
+        if (!expression) throw new Error('Enter a ' + (engine === 'python' ? 'Python' : 'C#') + ' pattern first.');
         submittedText = input.value;
         return { pattern: expression, text: submittedText, mode: mode.value === 'match-all' ? 'all' : 'first' };
       },
@@ -111,7 +119,7 @@ export function createTryPanePreview({ pattern, input, mode, platform, busy, roo
         inspect();
       },
       describeResult(result) {
-        if (result.status === 'invalid') return invalidRegexMessage(result.message);
+        if (result.status === 'invalid') return invalidRegexMessage(engine, result.message);
         if (result.status === 'no-match') return 'No match.';
         if (result.status === 'timeout') return 'The match timed out. Try shorter text.';
         if (result.status === 'error') return 'The Regex runner could not complete the test.';
